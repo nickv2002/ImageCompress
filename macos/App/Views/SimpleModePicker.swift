@@ -11,6 +11,8 @@ import SwiftUI
     var axisSet: AxisSet { store.presets.axisSet }
     /// The favorite the effective options correspond to; nil when customised beyond all of them.
     var match: AxisPreset? { axisSet.matching(effective, prefer: store.axisChoice) }
+    /// What this run does with originals (your defaults, unless the preset or the inspector says otherwise).
+    var originals: String { effective.originalsMode }
 
     private func choose(format: String?, quality: String?, touched: AxisSet.Axis) {
         let f = format ?? match?.format ?? store.axisChoice?.format ?? axisSet.formats.first
@@ -48,7 +50,7 @@ struct FormatMenu: View {
         }
         .pickerStyle(.menu)
         .accessibilityLabel("Output format")
-        .help(goal.match.map { AxisSet.outcome(format: $0.format, quality: $0.quality) } ?? "Output format")
+        .help(goal.match.map { AxisSet.outcome(format: $0.format, quality: $0.quality, originals: goal.originals) } ?? "Output format")
     }
 }
 
@@ -61,6 +63,6 @@ struct QualityPicker: View {
         }
         .pickerStyle(.segmented)
         .accessibilityLabel("Quality")
-        .help(goal.match.map { (AxisTags.qualityHint($0.quality).map { $0 + " " } ?? "") + AxisSet.outcome(format: $0.format, quality: $0.quality) } ?? "Customised in Advanced options.")
+        .help(goal.match.map { (AxisTags.qualityHint($0.quality).map { $0 + " " } ?? "") + AxisSet.outcome(format: $0.format, quality: $0.quality, originals: goal.originals) } ?? "Customised in Advanced options.")
     }
 }

@@ -117,7 +117,8 @@ Where results go is set by the destination:
 - **A folder**: the results are written into that folder.
 
 A format change gives the file a new extension. A file is replaced only when the output name is the input itself
-(the same format, in place). In that case the original is not moved to the Trash or deleted, because it was replaced.
+(the same format, in place). With **Trash** (the default on macOS) the original goes to the Trash first, under its own
+name, so the Finder's Put Back works; with **Keep** or **Delete** it is simply overwritten.
 
 Two inputs that would get the same name never overwrite each other. `a.png` and `a.avif` converted to WebP
 alongside with the suffix `-w` become `a-w.png.webp` and `a-w.avif.webp`. If names still clash (`x/IMG.png` and
@@ -138,17 +139,22 @@ on the command line:
 With `skip` you can safely run the same command again. An input skipped this way is reported as
 `output exists: ...` and its original is left alone.
 
-You can find the same choice for the app in the Output and originals section of Settings → General.
+You can find the same choice for the app in Settings → Defaults (and in each preset).
 
 ## What happens to originals
 
-{% include shot.html src="settings-general" w=820 h=592 alt="Settings, General pane: default preset, start compressing on add, keep undo copies, originals and destination" caption="Settings → General holds the app's choices for undo copies, originals and where results go." %}
+{% comment %}TODO(screenshots): this section showed settings-general, whose originals choice moved to Settings → Defaults.
+Add the settings-defaults shot here in the screenshot pass.{% endcomment %}
 
-A preset or run chooses one of three:
+Your defaults (Settings → Defaults in the app, `imgcompress defaults set --originals ...` on the command line) choose
+one of three, and a preset can choose differently:
 
-- **Keep**: the original stays. This is the default. When the format changes, you end up with both files.
-- **Trash**: the original moves to the Trash after a successful conversion.
-- **Delete**: the original is deleted permanently.
+- **Trash** (the default on macOS): once a smaller result has replaced an original, the original moves to the Trash.
+  That covers both a conversion (`photo.jpg` becomes `photo.jxl`) and a same-format result that takes the
+  original's name in place.
+- **Keep** (the default on Linux): a converted file's original stays next to the result, so you end up with both
+  files. A same-format result in place overwrites the file.
+- **Delete**: a converted file's original is deleted permanently. A same-format result in place overwrites the file.
 
 The app asks before it permanently deletes originals. It can also ask before moving them to the Trash:
 Settings → General → **Ask before moving originals to the Trash**.
@@ -156,11 +162,15 @@ Settings → General → **Ask before moving originals to the Trash**.
 Undo works for Trash and Delete runs too, as long as the undo copy is still there.
 
 ### Volumes without a Trash
-{: .mac}
 
-Some volumes have no Trash, usually network shares. If a run would move originals to the Trash on such a volume,
-the app says so before it starts. It offers to keep the originals next to the new files for that run instead, because
-otherwise those files would fail.
+Some volumes have no Trash, usually network shares. With **Trash** chosen, a file there fails and is left exactly as
+it was: ImageCompress never keeps or deletes the original instead. The message says how to choose: on the command
+line `--originals keep` or `--originals delete` for that run, or `imgcompress defaults set --originals keep` to change
+your default; in the app, Keep or Delete for Originals in the inspector, the preset, or Settings → Defaults.
+
+{: .mac}
+The app also warns before it starts when some of the files are on such a volume. **Continue** processes the rest and
+lets those fail; **Cancel** changes nothing.
 
 ## Other safeguards
 

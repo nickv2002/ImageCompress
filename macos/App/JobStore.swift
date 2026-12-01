@@ -257,14 +257,11 @@ final class JobStore {
     func process() {
         guard !isRunning, hasQueued else { return }
         presets.reload()
-        var options = effectiveOptions
+        settings.reloadBase()
+        let options = effectiveOptions
         let targets = items.filter { $0.status == .queued }
         // Cancelling the Trash/Delete confirmation of a hand-off also drops its preset.
-        switch confirmOriginals(options, paths: targets.map(\.path)) {
-        case .cancel: restoreAfterHandoff(); return
-        case .keepOriginals: options["originals"] = .string("keep")
-        case .proceed: break
-        }
+        guard confirmOriginals(options, paths: targets.map(\.path)) else { restoreAfterHandoff(); return }
         let targetIDs = Set(targets.map(\.id))
         runOptions = effectiveOptions
         let runner = EngineRunner(executable: EngineRunner.bundledExecutable())
@@ -378,21 +375,27 @@ final class JobStore {
 
     func stop() { stopRequested = true; runner?.stop() }
 
-    enum OriginalsDecision { case proceed, keepOriginals, cancel }
-
     /// Asks before originals are deleted or trashed. When some files sit on a volume with no Trash (most network
-    /// shares), says so up front and offers to keep the originals, instead of every conversion there failing.
-    private func confirmOriginals(_ o: Options, paths: [String]) -> OriginalsDecision {
-        let mode = o.originalsMode
-        if mode == "trash", o.leavesOriginals, let volume = UndoStore.volumesWithoutTrash(paths).first {
+    /// shares), says up front that those will fail: it never keeps or deletes them instead of trashing.
+    private func confirmOriginals(_ o: Options, paths: [String]) -> Bool {
+        if o.originalsMode == "trash", let volume = UndoStore.volumesWithoutTrash(paths).first {
             let alert = NSAlert()
             alert.messageText = "“\(volume)” has no Trash"
-            alert.informativeText = "\(recipeName) moves originals to the Trash after converting them, which this volume (usually a network share) does not allow, so those files would fail. Keep the originals next to the new files for this run instead?"
-            alert.addButton(withTitle: "Keep Originals")
+            alert.informativeText = "\(recipeName) moves replaced originals to the Trash, which this volume (usually a network share) does not have. Files there will fail and stay as they are; the rest are processed. To process them, \(Self.chooseOriginals)"
+            alert.addButton(withTitle: "Continue")
             alert.addButton(withTitle: "Cancel")
-            return alert.runModal() == .alertFirstButtonReturn ? .keepOriginals : .cancel
+            return alert.runModal() == .alertFirstButtonReturn
         }
-        return confirmIfDestructive(o) ? .proceed : .cancel
+        return confirmIfDestructive(o)
+    }
+
+    nonisolated static let chooseOriginals = "choose Keep or Delete for Originals in the inspector, the preset, or Settings → Defaults."
+    /// The start of the engine's no-Trash error (`pipeline::NO_TRASH`), up to its command-line advice.
+    nonisolated static let noTrashLead = "could not move the original to the Trash (network shares often have none), so nothing was changed."
+
+    /// Engine errors in the app's words: the no-Trash failure points to the app's controls, not to flags.
+    nonisolated static func appWording(_ error: String) -> String {
+        error.hasPrefix(noTrashLead) ? "\(noTrashLead) To process it, \(chooseOriginals)" : error
     }
 
     private func confirmIfDestructive(_ o: Options) -> Bool {
@@ -400,7 +403,9 @@ final class JobStore {
         guard mode == "delete" || (mode == "trash" && settings.confirmTrash) else { return true }
         let alert = NSAlert()
         alert.messageText = mode == "delete" ? "Permanently delete the original files?" : "Move the original files to the Trash?"
-        alert.informativeText = "\(recipeName) replaces originals after a successful conversion."
+        alert.informativeText = mode == "delete"
+            ? "\(recipeName) deletes each original once a smaller result has replaced it. Change this in Settings → Defaults, or in the preset."
+            : "\(recipeName) moves each original to the Trash once a smaller result has replaced it."
         alert.addButton(withTitle: "Continue")
         alert.addButton(withTitle: "Cancel")
         if mode == "delete" { alert.alertStyle = .warning }
@@ -450,7 +455,7 @@ final class JobStore {
         case .skipped(let p, let r):
             let n = index(for: p)
             items[n].status = .skipped(r); items[n].madeWith = runOptions; tick()
-        case .failed(let p, let err): items[index(for: p)].status = .failed(err); tick()
+        case .failed(let p, let err): items[index(for: p)].status = .failed(Self.appWording(err)); tick()
         case .totals(let t): totals = t
         case .unknown: break
         }

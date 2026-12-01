@@ -155,7 +155,7 @@ def main():
             copy_fixtures(d, skip_modern=bool(target))
         before = snapshot(R)
         lp = run(["uv", "run", str(LEGACY), "-q", *flags, "--parallelism", "4", str(L)], env, ROOT / "legacy")
-        rflags = ["--originals", "delete"] if target else []
+        rflags = ["--originals", "delete"]   # also for in-place runs: on macOS the default would trash replaced files
         rp = run([a.bin, "run", "--preset", preset, "--no-history", *rflags, str(R)], env, ROOT)
         rows = compare(preset, target, before, snapshot(L), snapshot(R), a.tolerance)
         counts = {}

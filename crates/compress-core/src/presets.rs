@@ -86,7 +86,8 @@ pub fn legacy_alias(k: &str) -> Option<&'static str> {
 }
 
 /// The 21 built-in presets: every output format (or Preserve) × three qualities. They are what the Mac app's
-/// Format and Quality toolbar controls run; `toolbar` carries those two tags. None touches originals.
+/// Format and Quality toolbar controls run; `toolbar` carries those two tags. They set only format and quality,
+/// so file handling (originals, destination, ...) follows your defaults and then the built-in ones.
 /// Must match `Preset.shippedAxisPresets` in the Mac app (a test compares them).
 pub fn builtin() -> PresetFile {
     const FORMATS: [(&str, &str); 7] =
@@ -295,12 +296,16 @@ pub fn parse(s: &str) -> Result<PresetFile, String> {
     Ok(f)
 }
 
-/// Reject keys that are not `Options` fields (catches typos).
-pub fn check_keys(p: &Partial) -> Result<(), String> {
-    let known = match serde_json::to_value(Options::default()) {
+fn known_keys() -> Partial {
+    match serde_json::to_value(Options::default()) {
         Ok(Value::Object(m)) => m,
         _ => unreachable!(),
-    };
+    }
+}
+
+/// Reject keys that are not `Options` fields (catches typos).
+pub fn check_keys(p: &Partial) -> Result<(), String> {
+    let known = known_keys();
     for k in p.keys() {
         if !known.contains_key(k) {
             return Err(format!("unknown option '{k}'"));
@@ -331,6 +336,77 @@ pub fn resolve(layers: &[&Partial]) -> Result<Options, String> {
     Ok(o)
 }
 
+/// Keys that describe one run, never a default or a preset.
+pub const RUN_ONLY: [&str; 1] = ["dry-run"];
+
+/// Your defaults (`defaults.json`, a partial options object) and what was wrong with the file, if anything.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Defaults {
+    pub options: Partial,
+    /// Unknown keys that were ignored, or why the file could not be read (then `options` is empty).
+    pub warnings: Vec<String>,
+}
+
+/// Reads your defaults. A missing file is no defaults. Unknown keys (and run-only ones) are dropped with a
+/// warning rather than failing every run; a file that is not a JSON object is ignored with a warning.
+pub fn read_defaults(path: &Path) -> Defaults {
+    let s = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Defaults::default(),
+        Err(e) => return Defaults { options: Partial::new(), warnings: vec![format!("{}: {e}; using the built-in defaults", path.display())] },
+    };
+    let mut m = match serde_json::from_str(&s) {
+        Ok(Value::Object(m)) => m,
+        Ok(_) => return Defaults { options: Partial::new(), warnings: vec![format!("{}: expected a JSON object; using the built-in defaults", path.display())] },
+        Err(e) => return Defaults { options: Partial::new(), warnings: vec![format!("{}: {e}; using the built-in defaults", path.display())] },
+    };
+    let mut warnings = vec![];
+    let known = known_keys();
+    let bad: Vec<String> = m.keys().filter(|k| !known.contains_key(*k) || RUN_ONLY.contains(&k.as_str())).cloned().collect();
+    for k in bad {
+        m.remove(&k);
+        warnings.push(format!("{}: ignored unknown option '{k}'", path.display()));
+    }
+    Defaults { options: m, warnings }
+}
+
+/// Writes your defaults (an empty object removes the file: nothing overrides the built-in defaults).
+pub fn write_defaults(path: &Path, d: &Partial) -> Result<(), String> {
+    check_keys(d)?;
+    if d.is_empty() {
+        return match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", path.display())),
+            _ => Ok(()),
+        };
+    }
+    let mut s = serde_json::to_string_pretty(d).map_err(|e| e.to_string())?;
+    s.push('\n');
+    config::atomic_write(path, s.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The options a run uses: built-in defaults, then your defaults, then the preset, then the run's own
+/// layers (options file, flags). A preset only stores what it sets, so everything else follows your defaults.
+pub fn resolve_run(defaults: &Partial, preset: Option<&Partial>, run: &[&Partial]) -> Result<Options, String> {
+    let empty = Partial::new();
+    let mut layers = vec![defaults, preset.unwrap_or(&empty)];
+    layers.extend_from_slice(run);
+    resolve(&layers)
+}
+
+/// What a preset saved from a run stores: only the layers that were asked for (the preset it started from,
+/// options file, flags), never your defaults, and never run-only keys. An explicit value is kept even when it
+/// equals a default, so `--originals keep` stays a choice of the preset.
+pub fn explicit(layers: &[&Partial]) -> Partial {
+    let mut m = Partial::new();
+    for l in layers {
+        merge(&mut m, l);
+    }
+    for k in RUN_ONLY {
+        m.remove(k);
+    }
+    m
+}
+
 /// Only the fields of `o` that differ from `Options::default()`.
 pub fn diff_from_default(o: &Options) -> Partial {
     let (Ok(Value::Object(d)), Ok(Value::Object(v))) = (serde_json::to_value(Options::default()), serde_json::to_value(o)) else { unreachable!() };
@@ -346,8 +422,15 @@ mod tests {
         let b = builtin();
         assert_eq!(b.presets.len(), 21);
         for p in &b.presets {
+            // built-ins never decide file handling: they follow the platform default, then your defaults
+            for k in ["originals", "destination", "replace-if", "overwrite", "metadata", "suffix", "preserve-dates", "jobs"] {
+                assert!(!p.options.contains_key(k), "{} sets {k}", p.name);
+            }
             let o = resolve(&[&p.options]).unwrap_or_else(|e| panic!("{}: {e}", p.name));
-            assert_eq!(o.originals, crate::options::Originals::Keep, "{}", p.name);
+            assert_eq!(o.originals, crate::options::Originals::platform_default(), "{}", p.name);
+            let mine = obj(json!({"originals": "delete", "destination": "alongside"}));
+            let o = resolve_run(&mine, Some(&p.options), &[]).unwrap();
+            assert_eq!((o.originals, o.destination.as_str()), (crate::options::Originals::Delete, "alongside"), "{}", p.name);
         }
         let o = resolve(&[&b.find("jpg").unwrap().options]).unwrap();   // old id still resolves
         assert_eq!(o.format, crate::options::Format::Jpeg);
@@ -418,6 +501,46 @@ mod tests {
         assert!(check_keys(&obj(json!({"jpeg-qualty": 1}))).is_err());
         assert!(parse(r#"{"version":2,"presets":[]}"#).is_err());
         assert!(parse(r#"{"version":1,"presets":[{"name":"x","options":{"nope":1}}]}"#).is_err());
+    }
+
+    #[test]
+    fn layering_defaults_preset_run() {
+        use crate::options::{Format, Originals};
+        let mine = obj(json!({"originals": "trash", "jobs": 2, "metadata": "none"}));
+        let preset = obj(json!({"format": "jxl", "originals": "keep"}));   // a preset's explicit choice wins
+        let flags = obj(json!({"jobs": 5}));
+        let o = resolve_run(&mine, Some(&preset), &[&flags]).unwrap();
+        assert_eq!((o.format, o.originals, o.jobs, o.metadata), (Format::Jxl, Originals::Keep, 5, crate::options::Metadata::None));
+        // a preset that does not set originals follows your default
+        let o = resolve_run(&mine, Some(&obj(json!({"format": "jxl"}))), &[]).unwrap();
+        assert_eq!(o.originals, Originals::Trash);
+        // no defaults: the built-in (platform) default
+        let o = resolve_run(&Partial::new(), Some(&obj(json!({"format": "jxl"}))), &[]).unwrap();
+        assert_eq!(o.originals, Originals::platform_default());
+        // saving a preset keeps explicit values, even ones equal to a default, and never bakes in your defaults
+        let saved = explicit(&[&preset, &obj(json!({"dry-run": true, "originals": "keep"}))]);
+        assert_eq!(saved, obj(json!({"format": "jxl", "originals": "keep"})));
+    }
+
+    #[test]
+    fn defaults_file() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("defaults.json");
+        assert_eq!(read_defaults(&p), Defaults::default());   // no file: no defaults
+        write_defaults(&p, &obj(json!({"originals": "trash"}))).unwrap();
+        assert_eq!(read_defaults(&p).options, obj(json!({"originals": "trash"})));
+        assert!(write_defaults(&p, &obj(json!({"orignals": "trash"}))).is_err());
+        // a hand-edited typo is dropped with a warning instead of breaking every run
+        std::fs::write(&p, r#"{"originals": "delete", "orignals": "keep", "dry-run": true}"#).unwrap();
+        let r = read_defaults(&p);
+        assert_eq!(r.options, obj(json!({"originals": "delete"})));
+        assert_eq!(r.warnings.len(), 2);
+        std::fs::write(&p, "[1]").unwrap();
+        let r = read_defaults(&p);
+        assert!(r.options.is_empty() && r.warnings.len() == 1);
+        write_defaults(&p, &Partial::new()).unwrap();   // empty: the file goes
+        assert!(!p.exists());
+        write_defaults(&p, &Partial::new()).unwrap();
     }
 
     #[test]

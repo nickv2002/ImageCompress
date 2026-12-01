@@ -113,7 +113,7 @@ fn recompress_keeps_original_when_not_smaller() {
     let p = d.path().join("photo.webp");
     std::fs::copy(fixture("modern/photo.webp"), &p).unwrap();
     let before = std::fs::read(&p).unwrap();
-    let mut o = Options { history: false, jobs: 1, ..Default::default() };
+    let mut o = Options { history: false, jobs: 1, originals: Originals::Keep, ..Default::default() };
     o.webp_quality = None; // lossless re-encode of a lossy file is bigger
     let out = run(&[p.clone()], &o, &AtomicBool::new(false), &|_| {});
     assert_eq!((out.processed, out.skipped), (0, 1));
@@ -134,11 +134,11 @@ fn format_change_refuses_to_overwrite_existing_file() {
 }
 
 #[test]
-fn format_change_alongside_keeps_original_by_default() {
+fn format_change_alongside_keeps_original_with_keep() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("a.png");
     std::fs::copy(fixture("png/rgba_photo.png"), &p).unwrap();
-    let o = Options { format: Format::Webp, destination: "alongside".into(), replace_if: ReplaceIf::Always, history: false, ..Default::default() };
+    let o = Options { format: Format::Webp, destination: "alongside".into(), replace_if: ReplaceIf::Always, originals: Originals::Keep, history: false, ..Default::default() };
     run(&[p.clone()], &o, &AtomicBool::new(false), &|_| {});
     assert!(p.exists() && d.path().join("a-min.webp").exists());
 }

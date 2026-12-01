@@ -36,7 +36,7 @@ enum OptionCatalog {
             .init(key: "format", title: "Convert to", hint: "Keep the original format, or convert every image.", control: .choice),
             .init(key: "destination", title: "Destination", hint: "Replace each file, save next to it with the suffix, or collect results in a folder you choose.", control: .destination),
             .init(key: "suffix", title: "Suffix", hint: "Added to the file name when writing alongside the original.", control: .text),
-            .init(key: "originals", title: "Originals", hint: "For results saved alongside or in a folder: keep the source, move it to the Trash, or delete it. Replace in place always overwrites the file.", control: .choice),
+            .init(key: "originals", title: "Originals", hint: "What happens to an original once a result replaces it. Move to Trash also covers a same-name result in place (Put Back restores it). Keep and Delete leave a converted file’s original or delete it; in place, a same-name result overwrites the file.", control: .choice),
             .init(key: "replace-if", title: "Keep results", hint: "Only keep a result that is smaller than the original (otherwise the file is skipped). The middle choice also keeps a file converted to another format when it comes out larger, e.g. JPEG to PNG.", control: .choice),
             .init(key: "overwrite", title: "If the file exists", hint: "When the output name is already taken by another file: skip the image, save under a new name (name-2), or replace it. Images in one run never overwrite each other.", control: .choice),
             .init(key: "preserve-dates", title: "Preserve dates", hint: "Keep the original modification date.", control: .toggle),

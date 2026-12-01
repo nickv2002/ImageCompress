@@ -300,7 +300,11 @@ fn commit(src: &Path, bytes: &[u8], o: &Options, ext: &str, plan: &Plan) -> Resu
         }
     }
     undo::copy_xattrs(src, tmp.path());
-    if in_place || replaces {
+    if in_place && matches!(o.originals, Originals::Trash) {
+        // The original goes to the Trash under its own name (so the Finder's Put Back works), then the result
+        // takes the freed name.
+        replace_via_trash(src, tmp, &restore, move_to_trash)?;
+    } else if in_place || replaces {
         // atomic rename over the one file this job may replace
         tmp.persist(&dest).map_err(|e| e.to_string())?;
     } else {
@@ -331,7 +335,7 @@ fn commit(src: &Path, bytes: &[u8], o: &Options, ext: &str, plan: &Plan) -> Resu
                         let _ = fs::remove_file(&r.backup);
                         if let Some(slot) = r.backup.parent() { let _ = fs::remove_dir(slot); }
                     }
-                    return Err("could not move the original to the Trash, so nothing was changed. Network shares often have no Trash: keep or delete originals there instead".into());
+                    return Err(NO_TRASH.into());
                 }
             }
             Originals::Delete => fs::remove_file(src).map_err(|e| e.to_string())?,
@@ -339,6 +343,37 @@ fn commit(src: &Path, bytes: &[u8], o: &Options, ext: &str, plan: &Plan) -> Resu
     }
     let undo = o.backup_dir.is_some().then(|| Undo { output: dest.clone(), out_size: bytes.len() as u64, out_hash: undo::hash_bytes(bytes), restore });
     Ok((dest, undo))
+}
+
+/// The whole error when `originals = trash` cannot reach a Trash. It never falls back to keeping or deleting:
+/// the file fails and the message says how to choose. The app matches the text up to " Choose" and gives its
+/// own advice instead of the flags (`JobStore.appWording`), so keep that start in step with it.
+pub const NO_TRASH: &str = "could not move the original to the Trash (network shares often have none), so nothing was changed. \
+    Choose another option for originals: --originals keep or --originals delete, or change your default with \
+    `imgcompress defaults set --originals keep`";
+
+/// Same-name replacement with `originals = trash`: `trash` the original, then move `tmp` to its path. A hard
+/// link of `src` is held beside it meanwhile, so a failed rename can put the original back under its name.
+/// If the Trash refuses, nothing is changed and the unused backups in `restore` are dropped.
+fn replace_via_trash(src: &Path, tmp: tempfile::NamedTempFile, restore: &[undo::Restore], trash: impl Fn(&Path) -> Result<(), String>) -> Result<(), String> {
+    let dir = src.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    // best effort: some volumes have no hard links (and those rarely have a Trash either)
+    let hold = tempfile::Builder::new().prefix(".imgcompress-orig-").make_in(dir, |p| fs::hard_link(src, p)).ok().map(|t| t.into_temp_path());
+    if trash(src).is_err() {
+        drop(hold);   // removes only the extra link; `src` is untouched
+        for r in restore {
+            let _ = fs::remove_file(&r.backup);
+            if let Some(slot) = r.backup.parent() { let _ = fs::remove_dir(slot); }
+        }
+        return Err(NO_TRASH.into());
+    }
+    if let Err(e) = tmp.persist(src) {
+        // the held link goes back under the original name (the Trash copy is then a duplicate)
+        let back = hold.as_ref().is_some_and(|h| fs::rename(h, src).is_ok());
+        return Err(format!("{}; {}", e.error, if back { "the original was left in place" } else { "the original is in the Trash" }));
+    }
+    drop(hold);
+    Ok(())
 }
 
 /// Trash via NSFileManager on macOS (the default Finder/AppleScript path times out
@@ -375,6 +410,7 @@ fn folder_error(dir: &Path, e: &std::io::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn codec_budget_splits_cpus_among_running_files() {
@@ -403,5 +439,58 @@ mod tests {
             assert_eq!(codec_threads(), 2);
         }
         assert_eq!(codec_threads(), all);
+    }
+
+    fn staged() -> (tempfile::TempDir, PathBuf, tempfile::NamedTempFile) {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("photo.png");
+        fs::write(&src, b"original").unwrap();
+        let mut tmp = tempfile::Builder::new().prefix(".imgcompress-").tempfile_in(d.path()).unwrap();
+        tmp.write_all(b"smaller").unwrap();
+        (d, src, tmp)
+    }
+
+    fn names(d: &Path) -> Vec<String> {
+        let mut v: Vec<String> = fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        v
+    }
+
+    /// A stand-in for the real Trash (tests never touch the user's).
+    fn fake_trash(bin: PathBuf) -> impl Fn(&Path) -> Result<(), String> {
+        move |p: &Path| fs::rename(p, bin.join(p.file_name().unwrap())).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn same_name_replace_trashes_the_original_under_its_name() {
+        let (d, src, tmp) = staged();
+        let bin = tempfile::tempdir().unwrap();
+        replace_via_trash(&src, tmp, &[], fake_trash(bin.path().into())).unwrap();
+        assert_eq!(fs::read(&src).unwrap(), b"smaller");
+        assert_eq!(fs::read(bin.path().join("photo.png")).unwrap(), b"original");
+        assert_eq!(names(d.path()), ["photo.png"]);   // the held link is gone
+    }
+
+    #[test]
+    fn no_trash_changes_nothing_and_drops_backups() {
+        let (d, src, tmp) = staged();
+        let bk = tempfile::tempdir().unwrap();
+        let backup = undo::backup(bk.path(), &src).unwrap();
+        let r = replace_via_trash(&src, tmp, &[undo::Restore { path: src.clone(), backup: backup.clone() }], |_| Err("no Trash".into()));
+        // fails, never keeps or deletes instead, and names every way out
+        let e = r.unwrap_err();
+        assert_eq!(e, NO_TRASH);
+        for hint in ["--originals keep", "--originals delete", "imgcompress defaults set"] { assert!(e.contains(hint), "{hint}"); }
+        // the app recognises the failure by this start (JobStore.noTrashLead) and words the advice its own way
+        assert!(e.starts_with("could not move the original to the Trash (network shares often have none), so nothing was changed. "));
+        assert_eq!(fs::read(&src).unwrap(), b"original");
+        assert_eq!(names(d.path()), ["photo.png"]);   // temp result and held link removed
+        assert!(!backup.exists());
+    }
+
+    #[test]
+    fn default_originals_by_platform() {
+        let want = if cfg!(target_os = "macos") { Originals::Trash } else { Originals::Keep };
+        assert_eq!(Options::default().originals, want);
     }
 }

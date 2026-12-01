@@ -34,6 +34,12 @@ pub fn order_path() -> PathBuf {
     config_dir().join("preset-order.json")
 }
 
+/// Your defaults: a partial options object layered under every preset (the Mac app's Settings → Defaults,
+/// `imgcompress defaults`). Optional.
+pub fn defaults_path() -> PathBuf {
+    config_dir().join("defaults.json")
+}
+
 /// Where `imgcompress open` drops job files for the app.
 pub fn jobs_dir() -> PathBuf {
     config_dir().join("jobs")

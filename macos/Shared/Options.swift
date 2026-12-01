@@ -30,11 +30,15 @@ struct Options: Codable, Equatable, Sendable {
         Options(base.values.merging(values) { _, mine in mine })
     }
 
-    var originalsMode: String { string("originals") ?? "keep" }
+    /// The engine's own default on macOS (elsewhere it is "keep"): a replaced original goes to the Trash, both a
+    /// converted file's original and one a same-name result replaces in place.
+    static let builtInOriginals = "trash"
+    /// Unset means the built-in default, so pass options merged over your defaults.
+    var originalsMode: String { string("originals") ?? Self.builtInOriginals }
+    /// Originals do not stay where they were (Trash or delete).
     var isDestructive: Bool { originalsMode != "keep" }
-    /// Whether the originals setting applies: the result is a new file (another format, or saved alongside or
-    /// in a folder). In place, the source itself is replaced and `originals` is never used.
-    var leavesOriginals: Bool { (string("format") ?? "keep") != "keep" || (string("destination") ?? "in-place") != "in-place" }
+    /// Originals are deleted for good (the only mode that always asks first).
+    var deletesOriginals: Bool { originalsMode == "delete" }
 }
 
 extension JSONValue {

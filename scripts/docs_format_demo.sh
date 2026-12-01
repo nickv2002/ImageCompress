@@ -125,7 +125,7 @@ encode() {
       while (( lo < hi )); do
         mid=$(( (lo + hi) / 2 ))
         rm -rf "$work/enc"; mkdir -p "$work/enc"
-        "$bin" run --format heic --quality "$mid" --destination "$work/enc" --overwrite replace --replace-if always "$input" >/dev/null 2>&1 || true
+        "$bin" run --format heic --quality "$mid" --destination "$work/enc" --originals keep --overwrite replace --replace-if always "$input" >/dev/null 2>&1 || true
         s=$(score "$input" "$(ls "$work/enc"/*.heic | head -1)")
         if python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1])>=float(sys.argv[2]) else 1)' "$s" "$target"; then hi=$mid; else lo=$((mid + 1)); fi
       done
@@ -134,7 +134,7 @@ encode() {
     opts=(--quality "${!qvar}")
   fi
   rm -rf "$work/enc"; mkdir -p "$work/enc"
-  "$bin" run --format "$format" "${opts[@]}" --destination "$work/enc" --overwrite replace --replace-if always --json "$input" > "$work/enc.log" 2>&1 || true
+  "$bin" run --format "$format" "${opts[@]}" --destination "$work/enc" --originals keep --overwrite replace --replace-if always --json "$input" > "$work/enc.log" 2>&1 || true
   local f
   f=$(ls "$work/enc"/*."$ext" 2>/dev/null | head -1 || true)
   [[ -n "$f" ]] || return 1

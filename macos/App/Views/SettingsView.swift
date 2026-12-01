@@ -2,7 +2,16 @@ import SwiftUI
 import FinderSync
 
 enum SettingsPane: Hashable {
-    case general, presets, format(String), tools, finder
+    case general, defaults, presets, format(String), tools, finder
+
+    /// Where your default for an option is edited: the Defaults pane, or its format's pane. Nil for an option
+    /// with no default in Settings (the output format, which the toolbar and presets choose).
+    static func forOption(_ key: String) -> SettingsPane? {
+        if DefaultsSettings.keys.contains(key) { return .defaults }
+        guard let p = OptionCatalog.panels.first(where: { $0.specs.contains { $0.key == key } }),
+              !DefaultsSettings.panelIDs.contains(p.id) else { return nil }
+        return .format(p.id)
+    }
 }
 
 /// Lets other windows (the toolbar's "Manage Presets…") choose the Settings pane before opening it.
@@ -18,7 +27,7 @@ struct SettingsView: View {
     @AppStorage("settingsShowAdvancedDefaults") private var showAdvancedDefaults = false
 
     private var panels: [PanelSpec] {
-        OptionCatalog.panels.filter { p in p.specs.contains { schemaStore.schema.has($0.key) } }
+        OptionCatalog.panels.filter { p in !DefaultsSettings.panelIDs.contains(p.id) && p.specs.contains { schemaStore.schema.has($0.key) } }
     }
 
     var body: some View {
@@ -27,6 +36,7 @@ struct SettingsView: View {
                 // Ordered by flow: defaults first, then presets built on them, then where they surface, then engine.
                 Section("Everyday") {
                     Label("General", systemImage: "gearshape").tag(SettingsPane.general)
+                    Label("Defaults", systemImage: "checklist").tag(SettingsPane.defaults)
                     Label("Presets", systemImage: "slider.horizontal.3").tag(SettingsPane.presets)
                     Label("Finder", systemImage: "folder").tag(SettingsPane.finder)
                 }
@@ -37,7 +47,7 @@ struct SettingsView: View {
                         ForEach(panels) { p in Label(p.title, systemImage: p.symbol).tag(SettingsPane.format(p.id)) }
                     } label: {
                         // the whole label toggles it (a sidebar disclosure only reacted to its chevron)
-                        Text("Default Options").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        Text("Format Defaults").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             .onTapGesture { withAnimation { showAdvancedDefaults.toggle() } }
                     }
                 }
@@ -50,11 +60,14 @@ struct SettingsView: View {
         }
         .frame(width: 820, height: 560)
         .task { await schemaStore.load() }
+        // a "Change in Settings…" link to a format's default opens its (collapsed) group
+        .onChange(of: router.pane, initial: true) { _, p in if case .format = p { showAdvancedDefaults = true } }
     }
 
     @ViewBuilder private var detail: some View {
         switch router.pane {
         case .general: GeneralSettings()
+        case .defaults: DefaultsSettings()
         case .presets: PresetsSettings()
         case .format(let id):
             if let p = OptionCatalog.panels.first(where: { $0.id == id }) { BasePanel(panel: p) }
@@ -64,24 +77,70 @@ struct SettingsView: View {
     }
 }
 
-/// A defaults panel: edits the base options that sit under every preset.
+/// A format's defaults: your defaults for its options, under every preset.
 struct BasePanel: View {
     let panel: PanelSpec
     @State private var settings = AppSettings.shared
     @State private var schemaStore = SchemaStore.shared
+    @State private var store = PresetStore.shared
 
     var body: some View {
         Form {
             Section {
-                OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: schemaStore.schema.defaults, edited: $settings.base)
+                OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: schemaStore.schema.defaults, edited: $settings.base,
+                            role: .defaults(overriddenBy: store.presetNames(setting:)))
             } header: {
                 Text("\(panel.title) defaults")
             } footer: {
-                Text("Applied to every preset that does not set the option itself. Presets can override these in the Presets pane.")
+                Text("Your defaults: every preset that does not set an option itself uses these. ↩ puts back the built-in default.")
             }
         }
         .formStyle(.grouped)
         .navigationTitle(panel.title)
+    }
+}
+
+/// Your defaults for file handling: one place to say "move replaced originals to the Trash" (or anything else
+/// here) for every preset that does not decide it itself. Stored in defaults.json beside the presets, so the
+/// Finder menu and the imgcompress command use them too.
+struct DefaultsSettings: View {
+    @State private var settings = AppSettings.shared
+    @State private var schemaStore = SchemaStore.shared
+    @State private var store = PresetStore.shared
+
+    /// Catalog panels shown here in full (Output without format, which the toolbar and presets own).
+    static let panelIDs: Set<String> = ["output", "resize", "metadata"]
+    static var keys: Set<String> {
+        Set(OptionCatalog.panels.filter { panelIDs.contains($0.id) }.flatMap(\.specs).map(\.key)).subtracting(["format"])
+            .union(OptionCatalog.general.map(\.key))
+    }
+    private func specs(_ id: String) -> [OptionSpec] {
+        (OptionCatalog.panels.first { $0.id == id }?.specs ?? []).filter { $0.key != "format" }
+    }
+    private func form(_ specs: [OptionSpec]) -> some View {
+        OptionsForm(schema: schemaStore.schema, specs: specs, inherited: schemaStore.schema.defaults, edited: $settings.base,
+                    role: .defaults(overriddenBy: store.presetNames(setting:)))
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                form(specs("output"))
+            } header: { Text("Files and originals") } footer: {
+                Text("Every preset, the toolbar's Format and Quality, the Finder menu and the imgcompress command start from these. A preset can still set an option itself; those presets are named under it. ↩ puts back the built-in default.")
+            }
+            Section("Size") { form(specs("resize")) }
+            Section("Metadata") { form(specs("metadata")) }
+            Section {
+                form(OptionCatalog.general)
+            } header: { Text("Which files are processed") }
+            if let e = settings.saveError {
+                Text(e).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Defaults")
+        .onAppear { settings.reloadBase(); store.reload() }
     }
 }
 
@@ -90,12 +149,6 @@ struct GeneralSettings: View {
     @State private var store = PresetStore.shared
     @State private var schemaStore = SchemaStore.shared
     @State private var confirmForget = false
-
-    /// Output-related base options (originals, destination, metadata, size cap) that exist in this engine build.
-    private var outputSpecs: [OptionSpec] {
-        let byKey = Dictionary(uniqueKeysWithValues: OptionCatalog.panels.flatMap(\.specs).map { ($0.key, $0) })
-        return ["originals", "destination", "max-dimension", "metadata"].compactMap { byKey[$0] }.filter { schemaStore.schema.has($0.key) }
-    }
 
     var body: some View {
         Form {
@@ -117,26 +170,10 @@ struct GeneralSettings: View {
                 Text("Undo copies are kept for 24 hours, up to 1 GB, in a temporary folder. Restarting your Mac clears them, and macOS deletes any left after about three days, even if ImageCompress isn't opened.")
             }
             Section {
-                OptionsForm(schema: schemaStore.schema, specs: outputSpecs,
-                            inherited: schemaStore.schema.defaults, edited: $settings.base)
-            } header: { Text("Output and originals") } footer: {
-                Text("Defaults for every preset. A preset can override each of these in Presets.")
-            }
-            Section {
-                OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.general.filter { OptionCatalog.generalCommonKeys.contains($0.key) },
-                            inherited: schemaStore.schema.defaults, edited: $settings.base)
-                DisclosureGroup("More Processing Options") {
-                    OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.general.filter { !OptionCatalog.generalCommonKeys.contains($0.key) },
-                                inherited: schemaStore.schema.defaults, edited: $settings.base)
-                }
-            } header: { Text("Which files are processed") } footer: {
-                Text("Applies to the app and the Finder menu. The command line tool uses its own defaults plus any preset you give it.")
-            }
-            Section {
                 Toggle("Ask before moving originals to the Trash", isOn: $settings.confirmTrash)
                 Text("Permanently deleting originals always asks.").font(.caption).foregroundStyle(.secondary)
             } header: { Text("Confirmations") } footer: {
-                Text("Only matters for presets whose originals handling is Trash or Replace.")
+                Text("Moving replaced originals to the Trash is the built-in default (see Defaults). Turn this on to be asked before each run that does.")
             }
             Section {
                 Toggle("Notify when a run finishes in the background", isOn: $settings.notifyOnCompletion)
@@ -167,7 +204,7 @@ struct PresetsSettings: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Label("Presets build on the defaults in General. Favorites (the star) with a format and quality fill the toolbar's Format and Quality controls; “Show in Finder menu” adds a preset to the Finder menu.", systemImage: "info.circle")
+            Label("Presets build on your defaults (Settings → Defaults) and store only the options they set. Favorites (the star) with a format and quality fill the toolbar's Format and Quality controls; “Show in Finder menu” adds a preset to the Finder menu.", systemImage: "info.circle")
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(10)
             Divider()
         HSplitView {
@@ -187,7 +224,9 @@ struct PresetsSettings: View {
                                 if let f = a.format, let q = a.quality { Text("\(AxisTags.formatShort(f)), \(AxisTags.qualityTitle(q))").font(.caption2).foregroundStyle(.secondary) }
                             }
                             Spacer()
-                            if p.isDestructive { Image(systemName: "trash").foregroundStyle(.secondary).help("Replaces originals") }
+                            if p.originalsMode(over: AppSettings.shared.base) == "delete" {
+                                Image(systemName: "trash.slash").foregroundStyle(.secondary).help("Deletes originals for good").accessibilityLabel("Deletes originals")
+                            }
                         }.tag(p.name)
                     }
                     .onMove { store.move(from: $0, to: $1) }
@@ -286,14 +325,16 @@ struct PresetDetail: View {
     @State private var schemaStore = SchemaStore.shared
 
     private var inherited: Options { settings.base.merged(over: schemaStore.schema.defaults) }
+    /// "Change in Settings…" goes to the pane where that default lives (this is the Settings window already).
+    private var role: DefaultsRole { .preset(openDefaults: { if let p = SettingsPane.forOption($0) { SettingsRouter.shared.pane = p } }) }
 
     var body: some View {
         Form {
             Section {
                 TextField("Name", text: $name).onSubmit { onRename(name) }
                 Toggle("Show in Finder menu", isOn: Binding(get: { preset.showInFinder }, set: { preset.showInFinder = $0; onChange() }))
-                if preset.isDestructive {
-                    Label("This preset replaces original files (\(preset.options.originalsMode)).", systemImage: "exclamationmark.triangle")
+                if preset.originalsMode(over: settings.base) == "delete" {
+                    Label("This preset deletes originals for good once a result replaces them.", systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
@@ -308,15 +349,17 @@ struct PresetDetail: View {
                 Text("Favorite presets with a format and quality fill the toolbar's Format and Quality controls. Presets without tags are listed under Presets and in the Process menu instead.")
             }
             let edited = Binding(get: { preset.options }, set: { preset.options = $0; onChange() })
-            Section("Output") {
-                OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.presetCommon, inherited: inherited, edited: edited)
+            Section {
+                OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.presetCommon, inherited: inherited, edited: edited, role: role)
+            } header: { Text("Output") } footer: {
+                Text("Options this preset does not set follow your defaults, so changing a default changes every such preset.")
             }
             Section {
                 DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
                     ForEach(OptionCatalog.presetAdvancedPanels) { panel in
                         if panel.specs.contains(where: { schemaStore.schema.has($0.key) }) {
                             Text(panel.title).font(.headline).padding(.top, 8)
-                            OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: inherited, edited: edited)
+                            OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: inherited, edited: edited, role: role)
                         }
                     }
                 }

@@ -12,16 +12,23 @@ permalink: /presets/
 
 ## Built-in presets
 
+{% comment %}TODO(screenshots): retake settings-presets in the screenshot pass: the preset editor now shows "Your default: ... Change in Settings…" / "This preset sets this ... Use Default" under each option.{% endcomment %}
 {% include shot.html src="settings-presets" w=820 h=592 alt="Settings, Presets pane: a list of presets with stars, and the selected preset's options" caption="Settings → Presets. Starred presets fill the toolbar; each one can be shown in the Finder menu." %}
 
 There are 21 built-in presets: every output format (Preserve, JPEG XL, AVIF, HEIC, WebP, JPEG, PNG) at every
 quality (Lossless, Visually lossless, Smaller). Their names look like "JPEG XL · Smaller" and their ids like
 `jxl-smaller`. See [Formats and quality]({{ site.baseurl }}/formats/) for what they do.
 
-With the default settings, every built-in preset replaces the file in place, and only when the result is smaller.
-The app keeps each replaced original for 24 hours so you can [undo it]({{ site.baseurl }}/undo/); on the command line,
-add `--backup-dir`. To leave your originals as they are, make your own preset that writes the result next to the
-original or into another folder.
+The built-in presets set only the format and the quality. Everything else, such as what happens to originals and where
+results go, comes from [your defaults](#your-defaults). Out of the box, a result is kept only when it is smaller, it is
+written in place, and the original it replaces:
+
+- **on macOS** goes to the Trash (a converted `photo.jpg` next to its new `photo.jxl`, or a same-format file that the
+  smaller result replaces). Put Back in the Finder restores it, and the app also keeps an [undo copy]({{ site.baseurl }}/undo/) for 24 hours.
+- **on Linux** stays put when the format changes (`photo.jxl` is written next to `photo.jpg`); a same-format result
+  overwrites the file. Add `--backup-dir` to keep copies.
+
+To change this for every preset at once, change your default. To change it for one preset, set it in that preset.
 
 ## Favorites and the toolbar
 {: .mac}
@@ -32,7 +39,56 @@ as a favorite (the star in Settings → Presets) fills those controls.
 You can also make your own presets. In the main window, change options in the inspector and choose
 **Save as Preset…**, or use the Presets menu in the toolbar. Manage them in Settings → Presets.
 
-In the app, presets build on your defaults in Settings → General. An option a preset does not set takes the default value.
+## Your defaults
+
+A preset stores only the options it sets. Every option it leaves out comes from your defaults, and those fall back to the
+built-in ones. So to say "move replaced originals to the Trash" (or "keep them", or "save results in a folder") for all
+presets at once, set it once as a default instead of making a new set of presets.
+
+{% comment %}TODO(screenshots): new shot "settings-defaults" of Settings → Defaults (light and dark), showing the
+Originals row with "Not used by preset ..., which sets this itself" under it. Add it here with include shot.html.{% endcomment %}
+
+The order, from bottom to top:
+
+1. Built-in defaults (originals: Trash on macOS, Keep on Linux).
+2. Your defaults: `defaults.json` beside the Presets folder.
+3. The preset.
+4. Changes for one run: the inspector in the app, or `--options-file` and flags on the command line.
+
+{: .mac}
+In the app, edit your defaults in **Settings → Defaults**. Under each option it lists the presets that set that option
+themselves, which your default does not reach. Per-format defaults (JPEG, PNG, ...) are under **Format Defaults**.
+In the preset editor (Settings → Presets) every option says where its value comes from:
+
+- *Your default: Move to Trash. Change in Settings…* means the preset follows your default. The link opens the pane
+  where that default is set. Pop-up menus have a **Use Default** item at the top for the same thing.
+- *This preset sets this. Your default: Keep. Use Default* means the preset overrides it. **Use Default** removes the
+  option from the preset, so it follows your default again.
+
+Your defaults are shared: the Finder menu and the `imgcompress` command use the same file. Presets you made earlier
+keep any option they set, even one equal to the default at the time, so changing a default never changes what such a
+preset explicitly chose. Use **Use Default** on those options if you want them to follow your default.
+
+{: .cli}
+On the command line:
+
+```bash
+imgcompress defaults set --originals trash   # any option flags
+imgcompress defaults show                    # what you set; --all for every option
+imgcompress defaults unset originals         # back to the built-in default
+imgcompress defaults reset                   # remove all of them
+imgcompress defaults path                    # print the file
+imgcompress run --no-defaults ...            # ignore them for one run
+```
+
+`defaults.json` is a plain options object, like an `--options-file`:
+
+```json
+{
+  "originals": "trash",
+  "metadata": "exif-no-gps"
+}
+```
 
 ## Show in Finder menu
 {: .mac}
@@ -116,7 +172,7 @@ Here is a built-in preset as `imgcompress presets export keep-smaller` prints it
 
 ```bash
 imgcompress presets list                     # ids and names; [finder] marks the Finder menu
-imgcompress presets show keep-smaller        # all options, expanded
+imgcompress presets show keep-smaller        # all options, expanded over your defaults; "sets" lists the preset's own
 imgcompress presets export keep-smaller > my.json   # one shareable file
 imgcompress presets export > all.json        # every preset as one bundle
 imgcompress presets import my.json           # copy a file or bundle into the Presets folder
@@ -133,8 +189,9 @@ imgcompress run --preset keep-smaller ~/Pictures
 imgcompress run --preset ./my.json photo.png      # a preset file, anywhere
 ```
 
-`--preset` takes an id, a name, or the path of a preset file. Flags you add after it win over the preset.
-To save the options of a run as a preset, add `--save-preset "My preset"`. With no paths it only saves the preset. With paths it saves and then compresses:
+`--preset` takes an id, a name, or the path of a preset file. Flags you add after it win over the preset, and the
+preset wins over your defaults. To save the options of a run as a preset, add `--save-preset "My preset"`. It
+stores the preset you started from plus your options file and flags, not your defaults. With no paths it only saves the preset. With paths it saves and then compresses:
 
 ```bash
 imgcompress run --format avif --quality 60 --save-preset "Small AVIF" photo.png

@@ -10,7 +10,8 @@ struct Preset: Codable, Identifiable, Equatable, Sendable {
     var extra: [String: JSONValue] = [:]
 
     var id: String { name }
-    var isDestructive: Bool { options.isDestructive }
+    /// What happens to originals when this preset runs on top of `defaults` (your defaults).
+    func originalsMode(over defaults: Options) -> String { options.merged(over: defaults).originalsMode }
 
     init(stableID: String? = nil, name: String, showInFinder: Bool = true, options: Options = Options(), extra: [String: JSONValue] = [:]) {
         self.stableID = stableID; self.name = name; self.showInFinder = showInFinder; self.options = options; self.extra = extra

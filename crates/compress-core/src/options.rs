@@ -1,12 +1,25 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// What happens to the original once a result has replaced it: a converted file written next to it (or
+/// elsewhere), or a same-format result that takes over its name in place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Originals {
+    /// Leave a converted original where it is. A same-name result in place overwrites it.
     Keep,
+    /// Move the original to the Trash (also when a same-name result replaces it in place).
     Trash,
+    /// Delete a converted original. A same-name result in place overwrites it.
     Delete,
+}
+
+impl Originals {
+    /// The out-of-the-box default: the Trash on macOS (a replaced original can be put back from the Finder),
+    /// keep elsewhere (in place, a same-name result still overwrites; a converted file sits next to its original).
+    pub const fn platform_default() -> Originals {
+        if cfg!(target_os = "macos") { Originals::Trash } else { Originals::Keep }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -109,6 +122,7 @@ pub struct Options {
     /// "in-place", "alongside" (adds suffix), or a directory path.
     pub destination: String,
     pub suffix: String,
+    /// Default: trash on macOS, keep elsewhere.
     pub originals: Originals,
     pub replace_if: ReplaceIf,
     /// When the output name is taken by a file that is not this job's own source: skip, rename or replace.
@@ -213,7 +227,7 @@ impl Default for Options {
             format: Format::Keep,
             destination: "in-place".into(),
             suffix: "-min".into(),
-            originals: Originals::Keep,
+            originals: Originals::platform_default(),
             replace_if: ReplaceIf::Smaller,
             overwrite: Overwrite::Skip,
             preserve_dates: true,

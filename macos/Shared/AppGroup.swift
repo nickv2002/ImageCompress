@@ -20,6 +20,26 @@ enum AppGroup {
     static var presetsDirectory: URL { configDirectory.appendingPathComponent("Presets", isDirectory: true) }
     static var presetOrderURL: URL { configDirectory.appendingPathComponent("preset-order.json") }
     static var jobsDirectory: URL { configDirectory.appendingPathComponent("jobs") }
+    /// Your defaults: a partial options object under every preset, shared with the CLI (`imgcompress defaults`).
+    static var defaultsURL: URL { configDirectory.appendingPathComponent("defaults.json") }
+}
+
+/// `defaults.json`: the same partial options object as `--options-file`. An empty one is no file at all.
+enum DefaultsFile {
+    static func read(from url: URL = AppGroup.defaultsURL) -> Options? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Options.self, from: data)
+    }
+    static func write(_ o: Options, to url: URL = AppGroup.defaultsURL) throws {
+        if o.values.isEmpty {
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            return
+        }
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (enc.encode(o) + Data("\n".utf8)).write(to: url, options: .atomic)
+    }
 }
 
 /// Finder-menu preferences shared with the sandboxed extension (a small JSON file in the App Group container).

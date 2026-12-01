@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var selection = Set<UUID>()
     @AppStorage("showInspector") private var showInspector = false
     @AppStorage("showAdvancedOptions") private var showAdvanced = false
+    /// Experiment: "Your default" captions in the inspector, like the preset editor's (defaults write ... YES).
+    @AppStorage("inspectorDefaultCaptions") private var inspectorCaptions = false
     @State private var dropTargeted = false
     @State private var comparing: JobItem?
     @State private var savingPreset = false
@@ -37,7 +39,7 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Saves the current preset together with your changes.") }
         .task { await schemaStore.load() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in presets.reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in presets.reload(); AppSettings.shared.reloadBase() }
     }
 
     /// Default layout: Format + Quality at the left, actions in the middle, Options at the right. Items are
@@ -70,6 +72,13 @@ struct ContentView: View {
     private var lower: Options { (store.preset?.options ?? Options()).merged(over: AppSettings.shared.base.merged(over: schemaStore.schema.defaults)) }
     private var goal: GoalModel { GoalModel(store: store, inherited: lower) }
 
+    private var inspectorRole: DefaultsRole {
+        guard inspectorCaptions else { return .none }
+        return .run(preset: store.preset?.name, presetOptions: store.preset?.options ?? Options(),
+                    defaults: AppSettings.shared.base.merged(over: schemaStore.schema.defaults),
+                    openDefaults: { if let p = SettingsPane.forOption($0) { SettingsRouter.shared.pane = p; openSettings() } })
+    }
+
     private var inspector: some View {
         let lower = (store.preset?.options ?? Options()).merged(over: AppSettings.shared.base.merged(over: schemaStore.schema.defaults))
         return Form {
@@ -81,14 +90,14 @@ struct ContentView: View {
                 }
             }
             Section("Common") {
-                OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.essentials, inherited: lower, edited: $store.overrides, baseline: store.restingOverrides)
+                OptionsForm(schema: schemaStore.schema, specs: OptionCatalog.essentials, inherited: lower, edited: $store.overrides, baseline: store.restingOverrides, role: inspectorRole)
             }
             Section {
                 DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
                     ForEach(OptionCatalog.advancedPanels) { panel in
                         if panel.specs.contains(where: { schemaStore.schema.has($0.key) }) {
                             Text(panel.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
-                            OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: lower, edited: $store.overrides, baseline: store.restingOverrides)
+                            OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: lower, edited: $store.overrides, baseline: store.restingOverrides, role: inspectorRole)
                         }
                     }
                 }

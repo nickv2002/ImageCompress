@@ -23,7 +23,7 @@ printf '%-26s %11s %9s %9s %7s  %s\n' shot pixels png avif ssim2 "include size"
 for png in "${shots[@]}"; do
   name=$(basename "$png" .png)
   rm -f "$out/$name.avif"
-  "$bin" run --format avif --target-quality 88 --target-tolerance 0 --max-encodes 16 --destination "$out" --overwrite replace --replace-if always --json "$png" \
+  "$bin" run --format avif --target-quality 88 --target-tolerance 0 --max-encodes 16 --destination "$out" --originals keep --overwrite replace --replace-if always --json "$png" \
     | python3 -I -c '
 import json, re, subprocess, sys
 name, png = sys.argv[1], sys.argv[2]

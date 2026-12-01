@@ -60,6 +60,9 @@ final class PresetStore {
 
     func preset(named name: String) -> Preset? { presets.first { $0.name == name } }
 
+    /// Presets that set `key` themselves, so your default for it does not reach them (list order).
+    func presetNames(setting key: String) -> [String] { presets.filter { $0.options[key] != nil }.map(\.name) }
+
     /// Resolves like `--preset`: stable id first, then name (case-insensitive).
     func resolve(_ key: String) -> Preset? {
         presets.first { $0.stableID == key } ?? presets.first { $0.name.caseInsensitiveCompare(key) == .orderedSame }

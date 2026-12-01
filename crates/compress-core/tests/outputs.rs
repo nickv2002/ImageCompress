@@ -29,7 +29,7 @@ fn put(dir: &Path, name: &str, seed: u32) -> PathBuf {
 }
 
 fn base() -> Options {
-    Options { format: Format::Webp, replace_if: ReplaceIf::Always, history: false, jobs: 1, min_size: 0, ..Default::default() }
+    Options { format: Format::Webp, replace_if: ReplaceIf::Always, originals: Originals::Keep, history: false, jobs: 1, min_size: 0, ..Default::default() }
 }
 
 fn alongside() -> Options {

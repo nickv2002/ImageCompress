@@ -46,6 +46,7 @@ imgcompress options schema
 | `preview` | Encode one file with the chosen options, write it to `--out` and report the size. It leaves the input alone. |
 | `score ORIGINAL COMPRESSED` | How close the compressed image looks to the original, as a SSIMULACRA2 score: 100 is identical, 88 and up is visually lossless, about 70 shows small differences up close. `--json` prints JSON. |
 | `presets` | List, show, export, import, delete and reset presets. See [Presets]({{ site.baseurl }}/presets/). |
+| `defaults` | Your defaults, under every preset: `defaults show` (`--all` for every option), `defaults set --originals trash` (any option flags), `defaults unset originals`, `defaults reset`, `defaults path`. See [Your defaults]({{ site.baseurl }}/presets/#your-defaults). |
 | `options schema` | Print every option as a JSON Schema. |
 | `tools` | List the encoders and helpers in this build. `--check` exits with 3 if a required one is missing. `--json` prints JSON. |
 | `history` | `history stats` shows how many files are remembered. `history clear` forgets them. See [Privacy]({{ site.baseurl }}/privacy/). |
@@ -60,7 +61,7 @@ imgcompress options schema
 ## Run options
 
 `imgcompress run [OPTIONS] [PATHS]...` takes files and folders. The options below are grouped by what they do.
-Each one overrides the matching setting from the preset you started from.
+Each one overrides the matching setting from the preset you started from, and from your defaults.
 
 ### Starting point
 
@@ -68,9 +69,13 @@ Each one overrides the matching setting from the preset you started from.
 | --- | --- |
 | `--preset NAME\|FILE` | Start from a preset: its id or name, or the path of a preset file. |
 | `--options-file FILE` | A JSON file with some options. Applied after `--preset`. |
-| `--save-preset NAME` | Save the options of this run as a preset. With no paths, it only saves. |
+| `--save-preset NAME` | Save the preset, options file and flags of this run as a preset (not your defaults). With no paths, it only saves. |
+| `--no-defaults` | Ignore your defaults and start from the built-in ones, for scripts that must behave the same on every machine. |
 
-Options are applied in this order: built-in defaults, `--preset`, `--options-file`, then the flags you typed.
+Options are applied in this order: built-in defaults, [your defaults]({{ site.baseurl }}/presets/#your-defaults)
+(`defaults.json`, set in the app's Settings → Defaults or with `imgcompress defaults set`), `--preset`,
+`--options-file`, then the flags you typed. A preset only holds the options it sets, so everything else comes from
+your defaults.
 
 ### Choosing input files
 
@@ -101,7 +106,7 @@ The output rules are described in [Undo and safety]({{ site.baseurl }}/undo/).
 
 | Option | Meaning |
 | --- | --- |
-| `--originals keep\|trash\|delete` | What happens to the original after a format change. Default `keep`. |
+| `--originals keep\|trash\|delete` | What happens to an original that a result replaces. `trash` moves it to the Trash, both after a format change and when a same-format result takes its name in place. `keep` leaves a converted file's original next to the result, and `delete` removes it; with either, a same-name result in place overwrites the file. Default `trash` on macOS, `keep` on Linux. |
 | `--backup-dir DIR` | Keep a copy of every file this run replaces or removes in `DIR`, and add an undo record to each finished result. |
 
 ### Quality shortcut and quality targets

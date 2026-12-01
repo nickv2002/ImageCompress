@@ -53,6 +53,8 @@ enum Cmd {
     },
     /// Manage presets (one JSON file each in the Presets folder)
     Presets { #[command(subcommand)] sub: PresetCmd },
+    /// Your defaults: options every preset and run starts from unless it sets them itself
+    Defaults { #[command(subcommand)] sub: DefaultsCmd },
     /// Options model
     Options { #[command(subcommand)] sub: OptCmd },
     /// List linked encoders and helpers
@@ -112,6 +114,29 @@ enum PresetCmd {
 }
 
 #[derive(Subcommand)]
+enum DefaultsCmd {
+    /// Print your defaults (only what you set), or with --all every option as a run without a preset uses it
+    Show {
+        #[arg(long)]
+        all: bool,
+    },
+    /// Set defaults with the usual option flags, e.g. `imgcompress defaults set --originals trash`
+    Set {
+        #[command(flatten)]
+        flags: OptFlags,
+    },
+    /// Go back to the built-in default for these options (names as in `options schema`, e.g. originals)
+    Unset {
+        #[arg(required = true)]
+        keys: Vec<String>,
+    },
+    /// Remove all your defaults
+    Reset,
+    /// Print the defaults file
+    Path,
+}
+
+#[derive(Subcommand)]
 enum HistoryCmd {
     Stats,
     Clear,
@@ -126,9 +151,12 @@ struct Layer {
     /// JSON file with (partial) options, applied after --preset
     #[arg(long, value_name = "FILE")]
     options_file: Option<PathBuf>,
-    /// Save the effective options as a preset
+    /// Save the preset, options file and flags of this run as a preset (not your defaults)
     #[arg(long, value_name = "NAME")]
     save_preset: Option<String>,
+    /// Ignore your defaults (`imgcompress defaults`): start from the built-in ones
+    #[arg(long)]
+    no_defaults: bool,
     #[command(flatten)]
     flags: OptFlags,
 }
@@ -173,6 +201,20 @@ struct Resolved {
     options: Options,
     /// options-file + flags, for `open`
     overrides: Partial,
+    /// preset + options-file + flags: what `--save-preset` stores
+    explicit: Partial,
+}
+
+/// Your defaults (`defaults.json`), with any problem with the file said on stderr. A value the engine cannot
+/// use (e.g. `"originals": "bin"`) is a usage error naming the file.
+fn user_defaults() -> Result<Partial, Fail> {
+    let path = config::defaults_path();
+    let d = presets::read_defaults(&path);
+    for w in &d.warnings {
+        eprintln!("warning: {w}");
+    }
+    presets::resolve(&[&d.options]).map_err(|e| usage(format!("{}: {e} (fix it, or run `imgcompress defaults reset`)", path.display())))?;
+    Ok(d.options)
 }
 
 fn read_options_file(f: &Path) -> Result<Partial, Fail> {
@@ -187,21 +229,23 @@ fn read_options_file(f: &Path) -> Result<Partial, Fail> {
     }
 }
 
-/// defaults -> --preset -> --options-file -> flags
+/// built-in defaults -> your defaults -> --preset -> --options-file -> flags
 fn resolve(l: &Layer) -> Result<Resolved, Fail> {
     let preset = match &l.preset {
         Some(n) => Some(find_preset(n)?.options),
         None => None,
     };
+    let defaults = if l.no_defaults { Partial::new() } else { user_defaults()? };
     let file = l.options_file.as_deref().map(read_options_file).transpose()?.unwrap_or_default();
-    let empty = Partial::new();
-    let base = presets::resolve(&[preset.as_ref().unwrap_or(&empty), &file]).map_err(usage)?;
+    let base = presets::resolve_run(&defaults, preset.as_ref(), &[&file]).map_err(usage)?;
     let fmt = serde_json::to_value(base.format).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_else(|| "keep".into());
     let flag_ov = l.flags.overrides(&fmt).map_err(usage)?;
-    let options = presets::resolve(&[preset.as_ref().unwrap_or(&empty), &file, &flag_ov]).map_err(usage)?;
+    let options = presets::resolve_run(&defaults, preset.as_ref(), &[&file, &flag_ov]).map_err(usage)?;
+    let empty = Partial::new();
+    let explicit = presets::explicit(&[preset.as_ref().unwrap_or(&empty), &file, &flag_ov]);
     let mut overrides = file;
     presets::merge(&mut overrides, &flag_ov);
-    Ok(Resolved { options, overrides })
+    Ok(Resolved { options, overrides, explicit })
 }
 
 /// A preset by id or name, or a preset file given by path. Names a skipped file's problem when that is the one asked for.
@@ -220,13 +264,11 @@ fn find_preset(n: &str) -> Result<Preset, Fail> {
     Err(usage(format!("no preset named '{n}' (see `imgcompress presets list`)")))
 }
 
-fn save_preset(name: &str, o: &Options) -> Result<(), Fail> {
+/// Saves only what the run asked for (preset, options file, flags), so everything else keeps following your
+/// defaults; an explicit value equal to a default stays a choice of the preset.
+fn save_preset(name: &str, explicit: &Partial) -> Result<(), Fail> {
     let existing = presets::load().find_exact(name).cloned();
-    // run-only fields are not part of a preset
-    let mut options = presets::diff_from_default(o);
-    for k in ["dry-run"] {
-        options.remove(k);
-    }
+    let options = explicit.clone();
     let p = match existing {
         Some(p) => Preset { options, ..p },
         None => Preset { id: String::new(), name: name.into(), show_in_finder: false, options, extra: Default::default() },
@@ -244,10 +286,10 @@ fn print_json<T: serde::Serialize>(v: &T) {
 
 fn cmd_run(a: RunArgs) -> R {
     let r = resolve(&a.layer)?;
-    let mut o = r.options;
+    let mut o = r.options.clone();
     o.backup_dir = a.backup_dir.clone();
     if let Some(n) = &a.layer.save_preset {
-        save_preset(n, &o)?;
+        save_preset(n, &r.explicit)?;
         if a.paths.is_empty() {
             return Ok(0);
         }
@@ -403,7 +445,7 @@ fn cmd_open(a: OpenArgs) -> R {
     }
     let r = resolve(&a.layer)?;
     if let Some(n) = &a.layer.save_preset {
-        save_preset(n, &r.options)?;
+        save_preset(n, &r.explicit)?;
     }
     let mut cmd = std::process::Command::new("/usr/bin/open");
     cmd.args(["-b", BUNDLE_ID]);
@@ -443,8 +485,10 @@ fn cmd_presets(sub: PresetCmd) -> R {
         }
         PresetCmd::Show { name } => {
             let p = find_preset(&name)?;
-            let o = presets::resolve(&[&p.options]).map_err(failed)?;
-            print_json(&json!({"id": p.id, "name": p.name, "show_in_finder": p.show_in_finder, "options": o}));
+            let o = presets::resolve_run(&user_defaults()?, Some(&p.options), &[]).map_err(failed)?;
+            // `sets`: what the preset decides itself; every other option comes from your defaults or the built-in ones
+            let sets: Vec<&String> = p.options.keys().collect();
+            print_json(&json!({"id": p.id, "name": p.name, "show_in_finder": p.show_in_finder, "sets": sets, "options": o}));
         }
         PresetCmd::Export { name } => match name {
             Some(n) => print!("{}", presets::file_json(&find_preset(&n)?)),
@@ -483,6 +527,49 @@ fn cmd_presets(sub: PresetCmd) -> R {
             eprintln!("restored built-in presets in {}", dir.display());
         }
         PresetCmd::Path => println!("{}", dir.display()),
+    }
+    Ok(0)
+}
+
+// ---------------------------------------------------------------- defaults
+
+fn cmd_defaults(sub: DefaultsCmd) -> R {
+    let path = config::defaults_path();
+    match sub {
+        DefaultsCmd::Show { all: false } => print_json(&Value::Object(user_defaults()?)),
+        DefaultsCmd::Show { all: true } => print_json(&presets::resolve_run(&user_defaults()?, None, &[]).map_err(failed)?),
+        DefaultsCmd::Set { flags } => {
+            let mut d = presets::read_defaults(&path).options;
+            let fmt = presets::resolve(&[&d]).ok().and_then(|o| serde_json::to_value(o.format).ok()).and_then(|v| v.as_str().map(String::from)).unwrap_or_else(|| "keep".into());
+            let mut set = flags.overrides(&fmt).map_err(usage)?;
+            for k in presets::RUN_ONLY {
+                if set.remove(k).is_some() {
+                    return Err(usage(format!("--{k} is not a default")));
+                }
+            }
+            if set.is_empty() {
+                return Err(usage("nothing to set; give option flags, e.g. --originals trash"));
+            }
+            presets::merge(&mut d, &set);
+            presets::resolve(&[&d]).map_err(usage)?;
+            presets::write_defaults(&path, &d).map_err(failed)?;
+            print_json(&Value::Object(d));
+        }
+        DefaultsCmd::Unset { keys } => {
+            let mut d = presets::read_defaults(&path).options;
+            for k in &keys {
+                let k = k.trim_start_matches("--");
+                presets::check_keys(&Partial::from_iter([(k.to_string(), Value::Null)])).map_err(usage)?;
+                d.remove(k);
+            }
+            presets::write_defaults(&path, &d).map_err(failed)?;
+            print_json(&Value::Object(d));
+        }
+        DefaultsCmd::Reset => {
+            presets::write_defaults(&path, &Partial::new()).map_err(failed)?;
+            eprintln!("removed your defaults; the built-in ones apply");
+        }
+        DefaultsCmd::Path => println!("{}", path.display()),
     }
     Ok(0)
 }
@@ -556,6 +643,7 @@ fn dispatch(cli: Cli) -> R {
             Ok(0)
         }
         Cmd::Presets { sub } => cmd_presets(sub),
+        Cmd::Defaults { sub } => cmd_defaults(sub),
         Cmd::Options { sub: OptCmd::Schema } => {
             print_json(&schemars::schema_for!(Options));
             Ok(0)
@@ -661,7 +749,19 @@ mod tests {
         assert_eq!(o.format, compress_core::options::Format::Jpeg); // preset
         assert_eq!(o.jpeg_quality, None); // flag beats options-file
         assert_eq!(o.jobs, 5); // flag beats options-file
-        assert_eq!(o.originals, compress_core::options::Originals::Keep); // "jpg" is now JPEG · Visually lossless, which keeps originals
+        assert_eq!(o.originals, compress_core::options::Originals::platform_default()); // built-ins leave originals to the defaults
         assert_eq!(o.target_quality, Some(88.0));
+        // your defaults sit under the preset: they apply where it sets nothing, and never beat it or the flags
+        std::fs::write(d.path().join("defaults.json"), r#"{"originals": "delete", "metadata": "none", "jobs": 9, "format": "png"}"#).unwrap();
+        let r = resolve(&a.layer).unwrap();
+        assert_eq!(r.options.originals, compress_core::options::Originals::Delete);
+        assert_eq!(r.options.metadata, compress_core::options::Metadata::None);
+        assert_eq!((r.options.jobs, r.options.format), (5, compress_core::options::Format::Jpeg));
+        assert!(!r.explicit.contains_key("metadata") && r.explicit["format"] == "jpeg"); // --save-preset stores no defaults
+        let cli = Cli::try_parse_from(["imgcompress", "run", "--preset", "jpg", "--no-defaults", "x"]).unwrap();
+        let Cmd::Run(a) = cli.cmd else { panic!() };
+        assert_eq!(resolve(&a.layer).unwrap().options.originals, compress_core::options::Originals::platform_default());
+        std::fs::write(d.path().join("defaults.json"), r#"{"originals": "bin"}"#).unwrap();
+        assert!(matches!(user_defaults(), Err(Fail::Usage(m)) if m.contains("defaults.json")));
     }
 }

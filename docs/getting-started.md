@@ -39,7 +39,8 @@ The app updates itself. See [Updates](#updates).
 3. In the toolbar, choose a **Format** and a **Quality**. The [formats page]({{ site.baseurl }}/formats/) explains the choices.
 4. Click **Compress**, or press ⌘↩.
 
-By default the app replaces each file with the smaller version. It keeps a copy of every original so you can
+By default the app replaces each file with the smaller version and moves the original to the Trash (choose what
+happens to originals for every preset in Settings → Defaults). It also keeps a copy of every original so you can
 [undo]({{ site.baseurl }}/undo/). A result is only kept if it is smaller than the original.
 
 Just took a screenshot? Drag the small thumbnail that appears in the corner of the screen straight onto the
@@ -131,7 +132,7 @@ If you prefer Homebrew, the command is also a formula. It works on macOS and Lin
 brew trust --formula nickv2002/tap/imgcompress && brew install nickv2002/tap/imgcompress
 ```
 
-See the [command line reference]({{ site.baseurl }}/cli/). The app and the command share presets (not the app's General defaults), so the same preset gives the same result in both.
+See the [command line reference]({{ site.baseurl }}/cli/). The app and the command share presets and your defaults (Settings → Defaults, or `imgcompress defaults`), so the same preset gives the same result in both.
 
 ## Install on Linux
 {: .cli}

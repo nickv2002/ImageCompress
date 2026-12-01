@@ -27,6 +27,8 @@ pub struct OptFlags {
     destination: Option<String>,
     #[arg(long, allow_hyphen_values = true)]
     suffix: Option<String>,
+    /// What happens to an original a result replaces: a converted file's original, or (trash only) the file a
+    /// same-name result overwrites in place. Default: trash on macOS, keep elsewhere
     #[arg(long, value_parser = ["keep", "trash", "delete"])]
     originals: Option<String>,
     /// Keep a result only if it is smaller, also when it is converted to another format, or always

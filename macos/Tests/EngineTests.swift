@@ -3,7 +3,15 @@ import Testing
 
 private let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 private let cliBinary = repoRoot.appendingPathComponent("target/release/imgcompress")
+/// The CLI and AppGroup read IMGCOMPRESS_CONFIG: point it at a scratch folder for the whole test process, so no
+/// test (or engine run) ever reads or writes your real defaults.json or presets.
+private let isolatedConfig: Void = {
+    let d = FileManager.default.temporaryDirectory.appendingPathComponent("ic-test-config-" + String(getpid()))
+    try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    setenv("IMGCOMPRESS_CONFIG", d.path, 1)
+}()
 private func tempDir() throws -> URL {
+    _ = isolatedConfig
     let d = FileManager.default.temporaryDirectory.appendingPathComponent("ic-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
     return d
@@ -196,7 +204,10 @@ struct PresetTests {
 
     @Test func builtInsAreTheToolbarPresets() {
         #expect(Preset.builtIn.count == 21)
-        #expect(Preset.builtIn.allSatisfy { !$0.isDestructive })
+        // built-ins leave originals to your defaults, then the built-in default (the Trash on macOS)
+        #expect(Preset.builtIn.allSatisfy { $0.options["originals"] == nil && $0.options["destination"] == nil })
+        #expect(Preset.builtIn.allSatisfy { $0.originalsMode(over: Options()) == "trash" })
+        #expect(Preset.builtIn.allSatisfy { $0.originalsMode(over: Options(["originals": .string("keep")])) == "keep" })
         #expect(Preset.builtIn.filter(\.showInFinder).compactMap(\.stableID) == ["keep-lossless", "keep-smaller", "jxl-visually-lossless"])
     }
 
@@ -217,12 +228,51 @@ struct PresetTests {
         #expect(store.presets == Preset.builtIn && store.problems.isEmpty && PresetFolder.files(in: dir).count == 21)
     }
 
-    @Test func originalsOnlyMatterForNewFiles() {
-        #expect(!Options(["destination": .string("in-place"), "format": .string("keep")]).leavesOriginals)
-        #expect(!Options().leavesOriginals)
-        #expect(Options(["destination": .string("alongside")]).leavesOriginals)
-        #expect(Options(["destination": .string("in-place"), "format": .string("jxl")]).leavesOriginals)
-        #expect(Options(["destination": .string("/tmp/out")]).leavesOriginals)
+    /// Your defaults live in defaults.json (shared with the CLI); the old app-only preference moves there once.
+    @MainActor @Test func defaultsFileMigrationAndReload() throws {
+        let dir = try tempDir(), url = dir.appendingPathComponent("defaults.json")
+        let ud = UserDefaults(suiteName: "ic-test-\(UUID().uuidString)")!
+        ud.set(try JSONEncoder().encode(Options(["originals": .string("trash")])), forKey: "baseOptions")
+        let s = AppSettings(defaultsURL: url, userDefaults: ud)
+        #expect(s.base == Options(["originals": .string("trash")]))
+        #expect(DefaultsFile.read(from: url) == s.base && ud.data(forKey: "baseOptions") == nil)
+        s.base["metadata"] = .string("none")
+        #expect(DefaultsFile.read(from: url)?["metadata"] == .string("none"))
+        // an edit made elsewhere (imgcompress defaults set) is picked up
+        try DefaultsFile.write(Options(["originals": .string("delete")]), to: url)
+        s.reloadBase()
+        #expect(s.base == Options(["originals": .string("delete")]))
+        // a file written by the CLI wins over an old preference; no defaults is no file
+        ud.set(try JSONEncoder().encode(Options(["jobs": .int(1)])), forKey: "baseOptions")
+        #expect(AppSettings(defaultsURL: url, userDefaults: ud).base == Options(["originals": .string("delete")]))
+        s.base = Options()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    /// The same file means the same thing to the CLI: a preset that does not set originals follows it.
+    @Test func cliHonoursTheDefaultsFile() async throws {
+        guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { Issue.record("build the CLI first (make cli)"); return }
+        let dir = try tempDir()
+        try DefaultsFile.write(Options(["originals": .string("delete"), "metadata": .string("none")]), to: dir.appendingPathComponent("defaults.json"))
+        let r = await CLI.exec(["presets", "show", "jxl-smaller"], executable: cliBinary, environment: ["IMGCOMPRESS_CONFIG": dir.path])
+        let shown = try JSONDecoder().decode([String: JSONValue].self, from: r.stdout)
+        guard case .object(let o)? = shown["options"] else { Issue.record("no options: \(r.stderr)"); return }
+        #expect(o["originals"] == .string("delete") && o["metadata"] == .string("none") && o["format"] == .string("jxl"))
+    }
+
+    /// A file that cannot go to the Trash fails; the app's message points to its own controls, not to flags.
+    @Test func noTrashFailureInAppWords() {
+        let engine = "could not move the original to the Trash (network shares often have none), so nothing was changed. Choose another option for originals: --originals keep or --originals delete, or change your default with `imgcompress defaults set --originals keep`"
+        let shown = JobStore.appWording(engine)
+        #expect(shown.hasPrefix("could not move the original to the Trash") && shown.contains("Settings → Defaults") && !shown.contains("--"))
+        #expect(JobStore.appWording("decode failed") == "decode failed")
+    }
+
+    /// Settings → Defaults names the presets that set an option themselves.
+    @MainActor @Test func presetsSettingAnOption() {
+        let store = PresetStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("ic-none-\(UUID().uuidString)"))
+        store.presets = [Preset(name: "A", options: Options(["originals": .string("keep")])), Preset(name: "B")]
+        #expect(store.presetNames(setting: "originals") == ["A"])
     }
 
     @Test func localVolumesHaveATrash() throws {
@@ -353,7 +403,7 @@ struct EngineIntegrationTests {
         let runner = EngineRunner(executable: cliBinary)
         var finished: UInt64?
         var sawTotals = false
-        for try await e in runner.run(paths: [file.path], options: Options(["history": .bool(false)])) {
+        for try await e in runner.run(paths: [file.path], options: Options(["history": .bool(false), "originals": .string("keep")])) {
             if case .finished(_, _, _, let o, _, _, _, _) = e { finished = o }
             if case .totals = e { sawTotals = true }
         }
@@ -502,7 +552,7 @@ struct UndoStoreTests {
 
         // first run: lossy, in place, with an undo copy; the row and entry are what `apply(.finished)` records
         // (apply itself also drives the Dock tile, which needs a running app)
-        let lossy = Options(["history": .bool(false), "png-quantize": .array([.int(40), .int(60)])])
+        let lossy = Options(["history": .bool(false), "originals": .string("keep"), "png-quantize": .array([.int(40), .int(60)])])
         var row = JobItem(path: file.path, isDirectory: false)
         for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: lossy, backupDir: undo.backupDir) {
             guard case .finished(let p, let out, let i, let o, _, _, let info?, _) = e else { continue }
@@ -527,7 +577,7 @@ struct UndoStoreTests {
 
         // the next run measures against the original
         var inBytes: UInt64?
-        for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: Options(["history": .bool(false)]), backupDir: undo.backupDir) {
+        for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: Options(["history": .bool(false), "originals": .string("keep")]), backupDir: undo.backupDir) {
             if case .finished(_, _, let i, _, _, _, _, _) = e { inBytes = i }
         }
         #expect(inBytes == UInt64(original.count))
@@ -546,6 +596,7 @@ struct UndoStoreTests {
         try FileManager.default.copyItem(at: repoRoot.appendingPathComponent("fixtures/jpeg/baseline.jpg"), to: file)
         store.choose(try #require(presets.axisSet.exact(format: "png", quality: "lossless")))
         store.overrides["history"] = .bool(false)
+        store.overrides["originals"] = .string("keep")
         let made = store.effectiveOptions
 
         var reason: String?

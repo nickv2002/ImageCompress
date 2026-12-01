@@ -204,11 +204,14 @@ struct AxisSet: Equatable, Sendable {
         return top.first
     }
 
-    /// One line for the caption under the pickers.
-    static func outcome(format: String, quality: String) -> String {
-        if format == AxisTags.keep { return "Each image stays in its current format." }
+    /// One line for the caption under the pickers; originals is the run's originals mode.
+    static func outcome(format: String, quality: String, originals: String = Options.builtInOriginals) -> String {
+        if format == AxisTags.keep {
+            return "Each image stays in its current format." + (originals == "trash" ? " Replaced originals go to the Trash." : "")
+        }
         let name = AxisTags.formatShort(format)
-        let base = "Images become \(name); originals are kept next to the new files."
+        let fate = originals == "trash" ? "originals go to the Trash" : originals == "delete" ? "originals are deleted" : "originals are kept next to the new files"
+        let base = "Images become \(name); \(fate)."
         if quality == "lossless", ["avif", "heic", "webp"].contains(format) {
             return base + " Lossless is often larger than a JPEG, so those files may be skipped; try Visually lossless."
         }

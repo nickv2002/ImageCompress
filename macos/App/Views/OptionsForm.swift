@@ -11,14 +11,29 @@ struct OptionsForm: View {
     var allowReset = true
     /// What `edited` holds when untouched (the toolbar pair's values); a row only counts as changed when it differs.
     var baseline = Options()
+    /// How the rows relate to your defaults (a preset following or overriding them, or the defaults themselves).
+    var role: DefaultsRole = .none
 
     private var visible: [OptionSpec] { specs.filter { schema.has($0.key) } }
 
     var body: some View {
         ForEach(visible) { spec in
-            OptionRow(spec: spec, schema: schema, inherited: inherited, edited: $edited, allowReset: allowReset, baseline: baseline)
+            OptionRow(spec: spec, schema: schema, inherited: inherited, edited: $edited, allowReset: allowReset, baseline: baseline, role: role)
         }
     }
+}
+
+/// What a row says about your defaults.
+enum DefaultsRole {
+    case none
+    /// Editing a preset: a key the preset does not set follows `inherited` (your defaults over the built-in
+    /// ones). `openDefaults` shows where that default is changed.
+    case preset(openDefaults: (String) -> Void)
+    /// Editing your defaults: the names of the presets that set this option themselves.
+    case defaults(overriddenBy: (String) -> [String])
+    /// The main window's inspector (one-run changes) over `presetOptions` and `defaults` (your defaults resolved
+    /// over the built-in ones). Off unless the `inspectorDefaultCaptions` preference is on (an experiment).
+    case run(preset: String?, presetOptions: Options, defaults: Options, openDefaults: (String) -> Void)
 }
 
 struct OptionRow: View {
@@ -28,28 +43,128 @@ struct OptionRow: View {
     @Binding var edited: Options
     var allowReset: Bool
     var baseline = Options()
+    var role: DefaultsRole = .none
 
-    private var value: JSONValue { edited[spec.key] ?? inherited[spec.key] ?? schema.defaultValue(spec.key) ?? .null }
+    private var value: JSONValue { edited[spec.key] ?? fallback }
+    /// What the row shows when `edited` does not set the key.
+    private var fallback: JSONValue { inherited[spec.key] ?? schema.defaultValue(spec.key) ?? .null }
     private func set(_ v: JSONValue) { edited[spec.key] = v }
     private var isSet: Bool { edited[spec.key] != baseline[spec.key] }
+    private var isPreset: Bool { if case .preset = role { true } else { false } }
+    private func useDefault() { edited[spec.key] = nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(spec.title).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
-                if !wideControl { control }
-                if allowReset {
+                if !wideControl { labelledControl }
+                // In a preset the caption's Use Default does this, in words.
+                if allowReset && !isPreset {
                     Button { edited[spec.key] = baseline[spec.key] } label: { Image(systemName: "arrow.uturn.backward") }
-                        .buttonStyle(.borderless).help("Use the inherited value")
+                        .buttonStyle(.borderless)
+                        .help(roleIsDefaults ? "Use the built-in default (\(OptionRow.describe(spec, schema.defaultValue(spec.key) ?? .null)))" : "Use the inherited value")
+                        .accessibilityLabel(roleIsDefaults ? "Use the built-in default for \(spec.title)" : "Use the inherited value for \(spec.title)")
                         .opacity(isSet ? 1 : 0).disabled(!isSet)
                 }
             }
-            if wideControl { control.frame(maxWidth: .infinity, alignment: .leading) }
+            if wideControl { labelledControl.frame(maxWidth: .infinity, alignment: .leading) }
             Text(spec.hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            defaultsCaption
         }
         .padding(.vertical, 2)
     }
+
+    private var roleIsDefaults: Bool { if case .defaults = role { true } else { false } }
+
+    private var labelledControl: some View {
+        control
+            .accessibilityLabel(spec.title)
+            .accessibilityValue(accessibilityState)
+    }
+
+    private var accessibilityState: String {
+        let v = OptionRow.describe(spec, value)
+        switch role {
+        case .preset: return isSet ? "\(v), set by this preset; your default is \(OptionRow.describe(spec, fallback))" : "\(v), your default"
+        default: return v
+        }
+    }
+
+    /// The lighter line under a row: where the value comes from, and how to change that.
+    @ViewBuilder private var defaultsCaption: some View {
+        switch role {
+        case .none: EmptyView()
+        case .preset(let open):
+            HStack(spacing: 4) {
+                if isSet {
+                    Text("This preset sets this. Your default: \(OptionRow.describe(spec, fallback)).")
+                    Button("Use Default") { useDefault() }
+                        .accessibilityHint("Stops this preset setting \(spec.title), so it follows your default")
+                } else {
+                    Text("Your default: \(OptionRow.describe(spec, fallback)).")
+                    if SettingsPane.forOption(spec.key) != nil {
+                        Button("Change in Settings…") { open(spec.key) }
+                            .accessibilityHint("Shows where your default for \(spec.title) is set")
+                    }
+                }
+            }
+            .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        case .run(let preset, let presetOptions, let defaults, let open):
+            let mine = OptionRow.describe(spec, defaults[spec.key] ?? schema.defaultValue(spec.key) ?? .null)
+            HStack(spacing: 4) {
+                if isSet {
+                    Text("Changed for this run. Otherwise: \(OptionRow.describe(spec, fallback)).")
+                } else if presetOptions[spec.key] != nil {
+                    Text("Preset “\(preset ?? "")” sets this. Your default: \(mine).")
+                    Button("Use Default") { edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key) }
+                        .accessibilityHint("Uses your default for \(spec.title) in this run")
+                } else {
+                    Text("Your default: \(mine).")
+                    if SettingsPane.forOption(spec.key) != nil {
+                        Button("Change in Settings…") { open(spec.key) }
+                            .accessibilityHint("Shows where your default for \(spec.title) is set")
+                    }
+                }
+            }
+            .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        case .defaults(let overriddenBy):
+            let names = overriddenBy(spec.key)
+            if !names.isEmpty {
+                let shown = names.prefix(3).map { "“\($0)”" }.joined(separator: ", ")
+                let more = names.count > 3 ? " and \(names.count - 3) more" : ""
+                Label("Not used by \(names.count == 1 ? "preset" : "presets") \(shown)\(more), \(names.count == 1 ? "which sets this itself" : "which set this themselves")", systemImage: "arrow.turn.down.right")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .help(names.joined(separator: "\n"))
+                    .accessibilityLabel("Presets that set \(spec.title) themselves: \(names.joined(separator: ", "))")
+            }
+        }
+    }
+
+    /// A value as the row's control would show it, for captions and VoiceOver.
+    static func describe(_ spec: OptionSpec, _ v: JSONValue) -> String {
+        switch spec.control {
+        case .toggle: return v.boolValue == true ? "On" : "Off"
+        case .int, .intChoice: return v.intValue.map(String.init) ?? "–"
+        case .optionalInt(_, let nullLabel, _): return v.isNull ? nullLabel : v.intValue.map(String.init) ?? nullLabel
+        case .range(_, let nullLabel):
+            if case .array(let a) = v, a.count == 2, let lo = a[0].intValue, let hi = a[1].intValue { return "\(lo)–\(hi)" }
+            return nullLabel
+        case .choice: return v.stringValue.map { OptionCatalog.choiceTitle(spec.key, $0) } ?? "–"
+        case .destination:
+            switch v.stringValue ?? "in-place" {
+            case "in-place": return "Replace in place"
+            case "alongside": return "Alongside the original"
+            case let p: return "Folder “\((p as NSString).lastPathComponent)”"
+            }
+        case .text: return "“\(v.stringValue ?? "")”"
+        case .kilobytes: return "\((v.intValue ?? 0) / 1024) KB"
+        }
+    }
+
+    private static let defaultTag = "\u{1}default"
 
     /// Slider-based controls get their own line so they never squeeze the title.
     private var wideControl: Bool {
@@ -90,6 +205,14 @@ struct OptionRow: View {
                 }
                 Spacer(minLength: 0)
             }
+        case .choice where isPreset:
+            // A preset's pop-up starts with Use Default, like the system's own "Default" menu items.
+            Picker("", selection: Binding(get: { edited[spec.key]?.stringValue ?? Self.defaultTag },
+                                          set: { $0 == Self.defaultTag ? useDefault() : set(.string($0)) })) {
+                Text("Use Default (\(OptionRow.describe(spec, fallback)))").tag(Self.defaultTag)
+                Divider()
+                ForEach(schema.properties[spec.key]?.enumValues ?? [], id: \.self) { Text(OptionCatalog.choiceTitle(spec.key, $0)).tag($0) }
+            }.labelsHidden().fixedSize()
         case .choice:
             Picker("", selection: Binding(get: { value.stringValue ?? "" }, set: { set(.string($0)) })) {
                 ForEach(schema.properties[spec.key]?.enumValues ?? [], id: \.self) { Text(OptionCatalog.choiceTitle(spec.key, $0)).tag($0) }
@@ -101,7 +224,8 @@ struct OptionRow: View {
         case .destination:
             DestinationControl(value: Binding(get: { value.stringValue ?? "in-place" }, set: { set(.string($0)) }))
         case .text:
-            TextField("", text: Binding(get: { value.stringValue ?? "" }, set: { set(.string($0)) }))
+            // focusing the field re-sends its text: only a real edit sets the option
+            TextField("", text: Binding(get: { value.stringValue ?? "" }, set: { if $0 != (value.stringValue ?? "") { set(.string($0)) } }))
                 .textFieldStyle(.roundedBorder).frame(minWidth: 90, idealWidth: 160, maxWidth: 220)
         case .kilobytes:
             IntField(value: Binding(get: { (value.intValue ?? 0) / 1024 }, set: { set(.int($0 * 1024)) }), range: 0...1_000_000, slider: false)
