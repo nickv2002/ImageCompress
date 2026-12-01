@@ -100,42 +100,29 @@ struct OptionRow: View {
         switch role {
         case .none: EmptyView()
         case .preset(let open):
-            HStack(spacing: 4) {
-                if isSet {
-                    Text("This preset sets this. Your default: \(OptionRow.describe(spec, fallback)).")
-                    Button("Use Default") { useDefault() }
-                        .accessibilityHint("Stops this preset setting \(spec.title), so it follows your default")
-                } else {
-                    Text("Your default: \(OptionRow.describe(spec, fallback)).")
-                    if SettingsPane.forOption(spec.key) != nil {
-                        Button("Change in Settings…") { open(spec.key) }
-                            .accessibilityHint("Shows where your default for \(spec.title) is set")
-                    }
+            if isSet {
+                caption("This preset sets this. Your default: \(OptionRow.describe(spec, fallback)).") {
+                    useDefaultButton(hint: "Stops this preset setting \(spec.title), so it follows your default") { useDefault() }
                 }
+            } else {
+                caption("Your default: \(OptionRow.describe(spec, fallback)).", link: settingsLink(open))
             }
-            .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         case .run(let onlyDiffering, let preset, let presetOptions, let defaults, let open):
             let mineValue = defaults[spec.key] ?? schema.defaultValue(spec.key) ?? .null
             let mine = OptionRow.describe(spec, mineValue)
             if !onlyDiffering || value != mineValue {
-                HStack(spacing: 4) {
-                    if isSet {
-                        Text("Changed for this run. Otherwise: \(OptionRow.describe(spec, fallback)).")
-                    } else if presetOptions[spec.key] != nil {
-                        Text("Preset “\(preset ?? "")” sets this. Your default: \(mine).")
-                        Button("Use Default") { edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key) }
-                            .accessibilityHint("Uses your default for \(spec.title) in this run")
-                    } else {
-                        Text("Your default: \(mine).")
-                        if SettingsPane.forOption(spec.key) != nil {
-                            Button("Change in Settings…") { open(spec.key) }
-                                .accessibilityHint("Shows where your default for \(spec.title) is set")
+                if isSet {
+                    // The title row's ↺ puts it back.
+                    caption("Changed for this run. Otherwise: \(OptionRow.describe(spec, fallback)).")
+                } else if presetOptions[spec.key] != nil {
+                    caption("Preset “\(preset ?? "")” sets this. Your default: \(mine).") {
+                        useDefaultButton(hint: "Uses your default for \(spec.title) in this run") {
+                            edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key)
                         }
                     }
+                } else {
+                    caption("Your default: \(mine).", link: settingsLink(open))
                 }
-                .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             }
         case .defaults(let overriddenBy):
             let names = overriddenBy(spec.key)
@@ -148,6 +135,50 @@ struct OptionRow: View {
                     .accessibilityLabel("Presets that set \(spec.title) themselves: \(names.joined(separator: ", "))")
             }
         }
+    }
+
+    /// A caption line, wrapping at the full width of the help text above it, with an action under it:
+    /// a small push button, since it changes the value (a link only goes somewhere).
+    private func caption<Action: View>(_ text: String, @ViewBuilder action: () -> Action) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            captionText(text)
+            action()
+        }
+        .padding(.bottom, 2)
+    }
+
+    private func caption(_ text: String) -> some View { captionText(text) }
+
+    /// A caption with a link after it: on the same line when it fits, otherwise on the next.
+    @ViewBuilder private func caption(_ text: String, link: (some View)?) -> some View {
+        if let link {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) { captionText(text).fixedSize(); link }
+                VStack(alignment: .leading, spacing: 2) { captionText(text); link }
+            }
+        } else {
+            captionText(text)
+        }
+    }
+
+    private func captionText(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// "Change in Settings…" when there is a pane for this option's default; a link, in the accent colour.
+    private func settingsLink(_ open: @escaping (String) -> Void) -> (some View)? {
+        SettingsPane.forOption(spec.key) == nil ? nil :
+            Button("Change in Settings…") { open(spec.key) }
+                .buttonStyle(.link).font(.caption)
+                .accessibilityHint("Shows where your default for \(spec.title) is set")
+    }
+
+    private func useDefaultButton(hint: String, _ action: @escaping () -> Void) -> some View {
+        Button("Use Default", action: action)
+            .buttonStyle(.bordered).controlSize(.small)
+            .help("Use your default for \(spec.title)")
+            .accessibilityLabel("Use Default for \(spec.title)")
+            .accessibilityHint(hint)
     }
 
     /// A value as the row's control would show it, for captions and VoiceOver.
