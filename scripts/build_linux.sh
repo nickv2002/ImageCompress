@@ -6,7 +6,7 @@
 #   dist/imgcompress-<version>-linux-aarch64.tar.gz
 #
 # Each tarball: imgcompress, gifsicle, completions/, man/ (if the CLI emits
-# them), licenses/ (COPYING, GPL-2.0, LGPL-3.0, THIRD_PARTY_LICENSES.html,
+# them), licenses/ (COPYING, GPL-2.0, THIRD_PARTY_LICENSES.html,
 # NOTICE.md, manual/, vendored/).
 #
 # Usage: scripts/build_linux.sh [--native] [--no-notices] <version>

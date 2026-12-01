@@ -154,7 +154,7 @@ pub struct Options {
     // heic
     /// 1-100 (heif-enc -q scale).
     pub heic_quality: u8,
-    /// 8 or 10 (macOS only). 10 writes HEVC Main10; 16-bit PNG/TIFF sources keep their extra precision.
+    /// 8 or 10. 10 writes HEVC Main10; 16-bit PNG/TIFF sources keep their extra precision.
     pub heic_depth: u8,
     // webp
     /// 1-100; None = lossless.

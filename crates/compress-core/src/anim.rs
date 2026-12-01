@@ -59,6 +59,8 @@ pub fn frame_count(data: &[u8], fmt: Fmt) -> u32 {
         }
         #[cfg(target_os = "macos")]
         Fmt::Heic => crate::heic_codec::frame_count(data) as u32,
+        #[cfg(not(target_os = "macos"))]
+        Fmt::Heic => crate::heic_tools::frame_count(data),
         _ => 1,
     }
 }
@@ -212,7 +214,7 @@ mod tests {
         assert_eq!(frame_count(&fx("anim/animated.avif"), Fmt::Avif), 8);
         assert!(frame_count(&fx("anim/animated.jxl"), Fmt::Jxl) > 1);
         assert_eq!(frame_count(&fx("gif/animated.gif"), Fmt::Gif), 8);
-        #[cfg(target_os = "macos")]
+        // ImageIO on macOS; elsewhere the ftyp brands (no libheif needed)
         assert!(frame_count(&fx("anim/sequence.heic"), Fmt::Heic) > 1);
     }
 
@@ -223,7 +225,6 @@ mod tests {
         assert_eq!(frame_count(&fx("modern/photo.webp"), Fmt::Webp), 1);
         assert_eq!(frame_count(&fx("modern/photo.avif"), Fmt::Avif), 1);
         assert_eq!(frame_count(&fx("modern/photo.jxl"), Fmt::Jxl), 1);
-        #[cfg(target_os = "macos")]
         assert_eq!(frame_count(&fx("modern/photo.heic"), Fmt::Heic), 1);
     }
 

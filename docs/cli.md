@@ -151,11 +151,13 @@ AVIF, HEIC and WebP:
 | `--avif-alpha-quality 1-100\|auto` | Quality of transparency. |
 | `--avif-speed N` | 0 to 10. |
 | `--avif-depth 8\|10` | Bits per colour. |
-| `--heic-quality N` | 1 to 100. |
-| `--heic-depth 8\|10` | Bits per colour. macOS only. |
+| `--heic-quality N` | 1 to 100 (the `heif-enc -q` scale). |
+| `--heic-depth 8\|10` | Bits per colour. |
 | `--webp-quality 1-100\|lossless` | Quality. |
 | `--webp-method N` | 0 to 6. Higher is slower and smaller. |
 | `--webp-alpha-quality N` | 1 to 100. |
+
+On Linux, HEIC needs your distribution's libheif tools; see [HEIC on Linux]({{ site.baseurl }}/heic-linux/).
 
 GIF and SVG:
 

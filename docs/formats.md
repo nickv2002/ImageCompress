@@ -20,7 +20,7 @@ permalink: /formats/
 | GIF | yes | no | Animated GIFs are optimised as GIFs. They can also become animated WebP or AVIF. |
 | AVIF | yes | yes | Animated AVIF too. |
 | JPEG XL | yes | yes | |
-| HEIC / HEIF | yes | yes | On macOS. On Linux it needs a build option that is off in the packages. |
+| HEIC / HEIF | yes | yes | On Linux it needs your distribution's libheif tools; see [HEIC on Linux]({{ site.baseurl }}/heic-linux/). |
 | TIFF | yes | no | Can be converted to any of the formats above. |
 | SVG / SVGZ | yes | yes | Optimised as SVG. An SVG is never turned into a raster format. |
 

@@ -1,6 +1,9 @@
 # .deb and .rpm packages of the static Linux CLI, built by scripts/build_linux_packages.sh from the
 # staged tarball contents (build/linux/stage/imgcompress-<version>-linux-<arch>/; the script fills in ${STAGE}).
-# The binaries are static, so the packages have no dependencies.
+# The binaries are static, so the packages have no dependencies. HEIC goes through the distribution's libheif
+# tools at run time (the binary has no HEVC code), so those are only Suggests: apt and dnf install Recommends /
+# weak dependencies by default, which would pull in x265 (HEVC patents) for everyone; Suggests leaves it a choice.
+# Debian 12 has no libheif-plugin-* packages (x265 is built into its libheif); apt ignores an unknown Suggests.
 #
 # imgcompress and its private gifsicle live in /usr/lib/imgcompress, so the distro's own gifsicle package
 # is never replaced; /usr/bin/imgcompress is a link that imgcompress resolves to find gifsicle.
@@ -12,7 +15,8 @@ version_schema: none
 maintainer: Nick Vance <704392+nickv2002@users.noreply.github.com>
 description: |
   Compress and convert images (PNG, JPEG, WebP, GIF, AVIF, JPEG XL, HEIC).
-  One static binary with every codec built in; gifsicle is bundled for GIFs.
+  One static binary with the codecs built in; gifsicle is bundled for GIFs.
+  HEIC uses the system's libheif tools (heif-enc, heif-dec) when installed.
 vendor: ImageCompress
 homepage: https://nickv2002.github.io/ImageCompress/
 license: GPL-3.0-or-later
@@ -48,6 +52,17 @@ contents:
   - src: ${STAGE}/licenses
     dst: /usr/share/doc/imgcompress/licenses
     type: tree
+
+overrides:
+  deb:
+    suggests:
+      - libheif-examples
+      - libheif-plugin-x265
+      - libheif-plugin-libde265
+  rpm:
+    suggests:
+      - libheif-tools
+      - libheif-freeworld
 
 deb:
   fields:

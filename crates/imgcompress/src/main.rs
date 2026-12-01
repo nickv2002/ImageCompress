@@ -301,8 +301,11 @@ fn cmd_run(a: RunArgs) -> R {
     }
     if o.dry_run {
         plan::print(&todo, &o, json);
+        // The plan, then the same error the real run would stop with.
+        heic_check(&o, false)?;
         return Ok(0);
     }
+    heic_check(&o, false)?;
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let c = cancel.clone();
@@ -341,6 +344,17 @@ fn print_event(ev: &JobEvent, json: bool, quiet: bool, verbose: bool) {
 
 // ---------------------------------------------------------------- preview
 
+/// `--format heic` (or reading a HEIC, `heic_in`) where HEIC is unavailable (Linux without libheif's tools or
+/// their HEVC plugins): one error up front, exit 3, instead of the same failure for every file. A run that only
+/// meets HEIC inputs skips them one by one with the same reason instead.
+fn heic_check(o: &Options, heic_in: bool) -> Result<(), Fail> {
+    let write = o.format == compress_core::options::Format::Heic;
+    match (write || heic_in).then(|| compress_core::convert::heic_unavailable(write)).flatten() {
+        Some(why) => Err(Fail::Missing(why)),
+        None => Ok(()),
+    }
+}
+
 fn cmd_preview(a: PreviewArgs) -> R {
     let mut o = resolve(&a.layer)?.options;
     if !a.file.is_file() {
@@ -353,6 +367,8 @@ fn cmd_preview(a: PreviewArgs) -> R {
     o.destination = "in-place".into();
     o.originals = compress_core::options::Originals::Keep;
     o.replace_if = compress_core::options::ReplaceIf::Always;
+    let heic_in = compress_core::discover::ext_of(&a.file).is_some_and(|e| matches!(e.as_str(), "heic" | "heif"));
+    heic_check(&o, heic_in)?;
     let tmp = tempfile::tempdir().map_err(failed)?;
     let src = tmp.path().join(a.file.file_name().ok_or_else(|| usage("bad file name"))?);
     std::fs::copy(&a.file, &src).map_err(failed)?;

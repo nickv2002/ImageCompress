@@ -105,7 +105,7 @@ pub fn decode_any(data: &[u8], fmt: Fmt) -> CResult<Decoded> {
         #[cfg(target_os = "macos")]
         Fmt::Heic => crate::heic_codec::decode(data),
         #[cfg(not(target_os = "macos"))]
-        Fmt::Heic => Err("HEIC is not supported in this build".into()),
+        Fmt::Heic => crate::heic_tools::decode(data),
     }
 }
 
@@ -276,9 +276,23 @@ pub fn encode_fixed(d: &Decoded, target: Fmt, o: &Options, stage: &dyn Fn(&str))
             }
         }
         #[cfg(not(target_os = "macos"))]
-        Fmt::Heic => Err("HEIC encoding is not supported in this build".into()),
+        Fmt::Heic => crate::heic_tools::encode(&crate::heic_tools::Pixels::Rgba8(im), o.heic_quality, o.heic_depth, icc.as_deref(), &carried),
         Fmt::Gif | Fmt::Tiff => Err(format!("cannot encode to .{}", target.ext())),
     }
+}
+
+/// Why HEIC cannot be read (`write == false`) or read and written on this system; `None` when it can.
+/// Always `None` on macOS (ImageIO). Elsewhere it depends on libheif's tools and their HEVC plugins.
+#[cfg(target_os = "macos")]
+pub fn heic_unavailable(_write: bool) -> Option<String> {
+    None
+}
+
+/// Why HEIC cannot be read (`write == false`) or read and written on this system; `None` when it can.
+/// Always `None` on macOS (ImageIO). Elsewhere it depends on libheif's tools and their HEVC plugins.
+#[cfg(not(target_os = "macos"))]
+pub fn heic_unavailable(write: bool) -> Option<String> {
+    crate::heic_tools::tools().unavailable(write)
 }
 
 /// The quality used when another format becomes JPEG and no JPEG quality was given.
@@ -311,10 +325,13 @@ pub fn convert(data: &[u8], src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&
         // fall through to a pixel (lossless) encode if the JPEG can't be transcoded
     }
     // 16-bit PNG/TIFF -> 10-bit HEIC keeps the extra precision (the pipeline pixel type is 8-bit)
-    #[cfg(target_os = "macos")]
     if target == Fmt::Heic && o.heic_depth >= 10 && o.target_quality.is_none() && matches!(src, Fmt::Png | Fmt::Tiff) && crate::anim::frame_count(data, src) <= 1 {
         let f = if src == Fmt::Png { image::ImageFormat::Png } else { image::ImageFormat::Tiff };
-        if let Some((b, n)) = crate::heic_codec::encode_16bit_source(data, f, o)? {
+        #[cfg(target_os = "macos")]
+        let r = crate::heic_codec::encode_16bit_source(data, f, o)?;
+        #[cfg(not(target_os = "macos"))]
+        let r = crate::heic_tools::encode_16bit_source(data, f, o)?;
+        if let Some((b, n)) = r {
             stage("encode");
             return Ok(Conv::Done(b, n));
         }

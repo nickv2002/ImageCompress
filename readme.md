@@ -117,4 +117,4 @@ Third-party notices are in `NOTICE.md`, `THIRD_PARTY_LICENSES.html` and the `Lic
 
 ## Patents
 
-AV1 (libaom, dav1d), WebP and JPEG XL are shipped with their royalty-free patent grants (included with the notices). The optional Linux `heic` build feature (x265, libde265) may require HEVC patent licenses in some jurisdictions; it is off by default and not part of the macOS builds, which use Apple's ImageIO. This project grants no patent license.
+AV1 (libaom, dav1d), WebP and JPEG XL are shipped with their royalty-free patent grants (included with the notices). No HEVC (H.265) code is shipped: the macOS builds use Apple's ImageIO for HEIC, and the Linux binary runs the distribution's libheif tools (`heif-enc`, `heif-dec`) when they are installed, which may require HEVC patent licenses in some jurisdictions (see [HEIC on Linux](https://nickv2002.github.io/ImageCompress/heic-linux/)). This project grants no patent license.

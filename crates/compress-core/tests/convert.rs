@@ -217,9 +217,13 @@ fn lossless_jpeg_to_jpeg_still_repacks() {
     assert_eq!(enc.as_deref(), Some("jpegtran-lossless"));
 }
 
-#[cfg(target_os = "macos")]
+/// ImageIO on macOS; libheif's tools elsewhere (skipped when they or their HEVC plugins are missing).
 #[test]
 fn heic_roundtrip_and_conversion() {
+    if let Some(why) = compress_core::convert::heic_unavailable(true) {
+        eprintln!("skipping: {why}");
+        return;
+    }
     let src = fixture("jpeg/baseline.jpg");
     let (bytes, hp) = convert_one(&src, &opts(Format::Heic), "heic");
     check_dims(&bytes, Fmt::Heic, &src, Fmt::Jpeg);

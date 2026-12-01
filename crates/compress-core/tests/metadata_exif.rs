@@ -63,10 +63,10 @@ fn exif_xmp_source() -> PathBuf {
     out
 }
 
-/// Targets exercised for metadata; HEIC only where ImageIO exists.
+/// Targets exercised for metadata; HEIC where ImageIO or libheif's tools (with HEVC plugins) exist.
 fn targets() -> Vec<(Format, &'static str)> {
     let mut v = vec![(Format::Webp, "webp"), (Format::Avif, "avif"), (Format::Jxl, "jxl")];
-    if cfg!(target_os = "macos") {
+    if compress_core::convert::heic_unavailable(true).is_none() {
         v.push((Format::Heic, "heic"));
     }
     v

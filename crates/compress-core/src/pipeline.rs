@@ -157,6 +157,13 @@ fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync))
         if s != t {
             out_ext = t.ext().to_string();
         }
+        // HEIC through libheif's tools (Linux): a HEIC input that cannot be handled is skipped with the reason;
+        // writing HEIC from another format without them fails (the CLI reports that once, before the run)
+        if s == Fmt::Heic || t == Fmt::Heic {
+            if let Some(why) = convert::heic_unavailable(t == Fmt::Heic) {
+                return if s == Fmt::Heic { Ok(Res::Skip(why)) } else { Err(why) };
+            }
+        }
         match convert::convert(&data, s, t, o, &stage)? {
             Conv::Done(b, n) => {
                 trace.push((n.clone(), b.len() as u64));

@@ -1,0 +1,13 @@
+HEIC on Linux
+
+The Linux imgcompress binary contains no HEVC (H.265) code and links no HEIF
+library. To read and write HEIC it runs libheif's command-line tools
+(heif-enc, heif-dec or heif-convert, heif-info) as separate processes, if they
+are installed on the system. Those tools, libheif and its HEVC plugins (x265,
+libde265) come from the user's distribution under their own licenses; they are
+not part of, or distributed with, ImageCompress.
+
+The macOS builds use Apple's ImageIO for HEIC.
+
+HEVC is covered by patents in some jurisdictions. This project grants no patent
+license. See https://nickv2002.github.io/ImageCompress/heic-linux/

@@ -3,26 +3,9 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-/// Locate gifsicle: next to the executable, ../Helpers (app bundle), then PATH / Homebrew. The executable's path
-/// is resolved first, so a symlink (Install Command Line Tool, a Homebrew or package `bin/` link) still finds the
-/// bundled copy.
+/// Locate gifsicle (see [`crate::helper::find`] for the search order).
 pub fn find_gifsicle() -> Option<PathBuf> {
-    if let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) {
-        if let Some(dir) = exe.parent() {
-            for c in [dir.join("gifsicle"), dir.join("../Helpers/gifsicle")] {
-                if c.is_file() {
-                    return Some(c);
-                }
-            }
-        }
-    }
-    for c in ["/opt/homebrew/bin/gifsicle", "/usr/local/bin/gifsicle", "/usr/bin/gifsicle"] {
-        let p = PathBuf::from(c);
-        if p.is_file() {
-            return Some(p);
-        }
-    }
-    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("gifsicle")).find(|p| p.is_file()))
+    crate::helper::find("gifsicle")
 }
 
 /// gifsicle over stdin/stdout. `None` if the helper is missing.

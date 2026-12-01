@@ -41,6 +41,13 @@
     - { title: Commands, id: commands }
     - { title: Run options, id: run-options }
     - { title: Exit codes, id: exit-codes }
+- title: HEIC on Linux
+  url: /heic-linux/
+  platforms: [cli]
+  sections:
+    - { title: Install the tools, id: install-the-tools }
+    - { title: Check that it works, id: check-that-it-works }
+    - { title: When something is missing, id: when-something-is-missing }
 - title: Undo and safety
   url: /undo/
   platforms: [mac, cli]

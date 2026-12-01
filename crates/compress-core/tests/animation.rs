@@ -57,8 +57,8 @@ fn assert_no_frame_loss(src: &str, o: &Options, what: &str) {
     }
 }
 
-// HEIC sequences are only detected (and decoded at all) where ImageIO exists
-const ANIMATED: &[&str] = &["anim/animated.png", "anim/animated.webp", "anim/animated.avif", "anim/animated.jxl", #[cfg(target_os = "macos")] "anim/sequence.heic"];
+// HEIC sequences are detected by ImageIO on macOS and by their ftyp brands elsewhere (no libheif needed)
+const ANIMATED: &[&str] = &["anim/animated.png", "anim/animated.webp", "anim/animated.avif", "anim/animated.jxl", "anim/sequence.heic"];
 
 fn variants() -> Vec<(String, Options)> {
     let mut v = vec![("default".to_string(), base())];
@@ -108,7 +108,7 @@ fn apng_lossy_settings_do_not_quantize_the_animation_away() {
 #[test]
 fn unsupported_animations_skip_with_a_clear_reason() {
     // animated JXL and multi-frame HEIC have no frame decoder yet
-    for src in ["anim/animated.jxl", #[cfg(target_os = "macos")] "anim/sequence.heic"] {
+    for src in ["anim/animated.jxl", "anim/sequence.heic"] {
         for o in [base(), Options { format: Format::Webp, ..base() }, Options { jxl_quality: Some(80), ..base() }] {
             match go(src, &o) {
                 Outcome::Skipped(r) => assert_eq!(r, "animated; not supported for this operation", "{src}"),

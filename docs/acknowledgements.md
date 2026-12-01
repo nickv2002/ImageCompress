@@ -49,7 +49,8 @@ ImageCompress is built on these projects, among others:
 - **gifsicle**: GIF optimising (GPL-2.0-only), bundled as a separate program.
 - **Sparkle**: the Mac app updater (MIT, with BSD-2-Clause, MIT and zlib parts).
 - **musl libc, LLVM libunwind and the Rust standard library**: in the static Linux builds.
-- On macOS, HEIC uses Apple's ImageIO.
+- On macOS, HEIC uses Apple's ImageIO. On Linux it uses your distribution's libheif tools, if installed; they are
+  not part of ImageCompress ([HEIC on Linux]({{ site.baseurl }}/heic-linux/)).
 
 ## Sample photos
 
@@ -65,5 +66,6 @@ All are CC0, so they are free to use. The copies here are resized. Thanks to the
 ## Patents
 
 AV1 (libaom, dav1d), WebP and JPEG XL come with their royalty-free patent grants, which are included with the notices.
-An optional Linux `heic` build feature (x265, libde265) may require HEVC patent licenses in some countries. It is off by default
-and not part of the macOS builds, which use Apple's ImageIO. This project grants no patent license.
+ImageCompress contains no HEVC (H.265) code. On macOS HEIC goes through Apple's ImageIO; on Linux through the
+distribution's libheif tools, when installed, which may require HEVC patent licenses in some countries. This project
+grants no patent license.

@@ -1,10 +1,10 @@
 #!/bin/bash
 # Assembles the legal-notices bundle shipped in every app and CLI download
-# (GPLv3 §4-§5, LGPLv3 §4, BSD/Apache notice reproduction, AOM/Google patent
+# (GPLv3 §4-§5, BSD/Apache notice reproduction, AOM/Google patent
 # grants, IJG acknowledgement) into build/licenses/:
 #
 #   COPYING                    GPL-3.0 text (the license of the binaries)
-#   GPL-2.0.txt, LGPL-3.0.txt  gifsicle / optional heic-feature libraries
+#   GPL-2.0.txt                gifsicle (a separate program, not linked)
 #   THIRD_PARTY_LICENSES.html  cargo-about output for every linked Rust crate
 #   NOTICE.md                  overview + attribution requirements
 #   manual/                    hand-maintained notices (licenses/manual/)
@@ -56,7 +56,7 @@ rm -rf "$out"
 mkdir -p "$out/manual" "$out/vendored"
 mv "$tmp_html" "$out/THIRD_PARTY_LICENSES.html"
 cp COPYING "$out/COPYING"
-cp licenses/GPL-2.0.txt licenses/LGPL-3.0.txt "$out/"
+cp licenses/GPL-2.0.txt "$out/"
 cp NOTICE.md "$out/NOTICE.md"
 cp licenses/manual/* "$out/manual/"
 

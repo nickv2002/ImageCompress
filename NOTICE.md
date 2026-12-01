@@ -16,11 +16,11 @@ The complete Corresponding Source of every release is attached to that GitHub re
 - **musl libc, LLVM libunwind, Rust standard library** (Linux static builds): MIT, Apache-2.0 WITH LLVM-exception and MIT OR Apache-2.0 respectively, in `manual/`.
 - **gifsicle** (bundled as a separate executable, GPL-2.0-only): not linked; see `manual/gifsicle.txt` and `GPL-2.0.txt`. Its source is published with every release.
 - **Sparkle** (macOS app updater): MIT with BSD-2-Clause, MIT and zlib components, see `manual/Sparkle-LICENSE.txt`.
-- **Optional Linux `heic` feature** (libheif, libde265: LGPL-3.0-only; x265: GPL-2.0-or-later): see `manual/heic-feature.txt` and `LGPL-3.0.txt`.
+- **HEIC on Linux**: the Linux binary contains no HEVC code and links no HEIF library. It runs the distribution's libheif tools (`heif-enc`, `heif-dec`) as separate processes if they are installed; they are not distributed with ImageCompress. See `manual/heic-linux.txt`.
 
 ## Patents
 
-AV1, WebP and JPEG XL are distributed with their royalty-free patent grants (see `manual/patents-and-notices.txt`). The optional Linux `heic` feature may require HEVC patent licenses in some jurisdictions; it is off by default and not part of the macOS builds, which use Apple's ImageIO. This project grants no patent license.
+AV1, WebP and JPEG XL are distributed with their royalty-free patent grants (see `manual/patents-and-notices.txt`). No HEVC (H.265) code is distributed: the macOS builds use Apple's ImageIO for HEIC, and the Linux binary uses the system's libheif tools when installed, which may require HEVC patent licenses in some jurisdictions. This project grants no patent license.
 
 ## Folder contents
 
@@ -28,7 +28,6 @@ AV1, WebP and JPEG XL are distributed with their royalty-free patent grants (see
 |---|---|
 | `COPYING` | GPL-3.0 |
 | `GPL-2.0.txt` | GPL-2.0 (gifsicle) |
-| `LGPL-3.0.txt` | LGPL-3.0 (optional heic feature) |
 | `THIRD_PARTY_LICENSES.html` | Licenses of all Rust crates and the C/C++ code bundled in them |
 | `manual/` | Hand-maintained notices (above) |
 | `vendored/` | NOTICE, PATENTS, COPYING and COPYRIGHT files swept from dependency sources |

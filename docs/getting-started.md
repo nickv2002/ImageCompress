@@ -137,7 +137,8 @@ See the [command line reference]({{ site.baseurl }}/cli/). The app and the comma
 {: .cli}
 
 Only the command line tool is available on Linux. Add the signed package repository once, and your normal
-system updates keep `imgcompress` current. The binary is static, so there are no dependencies.
+system updates keep `imgcompress` current. The binary is static, so there are no dependencies. To read and
+write HEIC, also install your distribution's libheif tools; see [HEIC on Linux]({{ site.baseurl }}/heic-linux/).
 
 ```bash
 # Debian / Ubuntu
