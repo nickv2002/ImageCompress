@@ -23,6 +23,9 @@ struct OptionsForm: View {
     }
 }
 
+/// The `inspectorDefaultCaptions` experiment: no captions, captions where a row differs from your default, or on every row.
+enum InspectorCaptions: String { case off, differs, always }
+
 /// What a row says about your defaults.
 enum DefaultsRole {
     case none
@@ -32,8 +35,9 @@ enum DefaultsRole {
     /// Editing your defaults: the names of the presets that set this option themselves.
     case defaults(overriddenBy: (String) -> [String])
     /// The main window's inspector (one-run changes) over `presetOptions` and `defaults` (your defaults resolved
-    /// over the built-in ones). Off unless the `inspectorDefaultCaptions` preference is on (an experiment).
-    case run(preset: String?, presetOptions: Options, defaults: Options, openDefaults: (String) -> Void)
+    /// over the built-in ones). Off unless the `inspectorDefaultCaptions` preference asks for it (an experiment).
+    /// `onlyDiffering`: caption only the rows whose value is not your default.
+    case run(onlyDiffering: Bool, preset: String?, presetOptions: Options, defaults: Options, openDefaults: (String) -> Void)
 }
 
 struct OptionRow: View {
@@ -111,25 +115,28 @@ struct OptionRow: View {
             }
             .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-        case .run(let preset, let presetOptions, let defaults, let open):
-            let mine = OptionRow.describe(spec, defaults[spec.key] ?? schema.defaultValue(spec.key) ?? .null)
-            HStack(spacing: 4) {
-                if isSet {
-                    Text("Changed for this run. Otherwise: \(OptionRow.describe(spec, fallback)).")
-                } else if presetOptions[spec.key] != nil {
-                    Text("Preset “\(preset ?? "")” sets this. Your default: \(mine).")
-                    Button("Use Default") { edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key) }
-                        .accessibilityHint("Uses your default for \(spec.title) in this run")
-                } else {
-                    Text("Your default: \(mine).")
-                    if SettingsPane.forOption(spec.key) != nil {
-                        Button("Change in Settings…") { open(spec.key) }
-                            .accessibilityHint("Shows where your default for \(spec.title) is set")
+        case .run(let onlyDiffering, let preset, let presetOptions, let defaults, let open):
+            let mineValue = defaults[spec.key] ?? schema.defaultValue(spec.key) ?? .null
+            let mine = OptionRow.describe(spec, mineValue)
+            if !onlyDiffering || value != mineValue {
+                HStack(spacing: 4) {
+                    if isSet {
+                        Text("Changed for this run. Otherwise: \(OptionRow.describe(spec, fallback)).")
+                    } else if presetOptions[spec.key] != nil {
+                        Text("Preset “\(preset ?? "")” sets this. Your default: \(mine).")
+                        Button("Use Default") { edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key) }
+                            .accessibilityHint("Uses your default for \(spec.title) in this run")
+                    } else {
+                        Text("Your default: \(mine).")
+                        if SettingsPane.forOption(spec.key) != nil {
+                            Button("Change in Settings…") { open(spec.key) }
+                                .accessibilityHint("Shows where your default for \(spec.title) is set")
+                        }
                     }
                 }
+                .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.link).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
         case .defaults(let overriddenBy):
             let names = overriddenBy(spec.key)
             if !names.isEmpty {

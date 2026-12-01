@@ -8,8 +8,8 @@ struct ContentView: View {
     @State private var selection = Set<UUID>()
     @AppStorage("showInspector") private var showInspector = false
     @AppStorage("showAdvancedOptions") private var showAdvanced = false
-    /// Experiment: "Your default" captions in the inspector, like the preset editor's (defaults write ... YES).
-    @AppStorage("inspectorDefaultCaptions") private var inspectorCaptions = false
+    /// Experiment: "Your default" captions in the inspector, like the preset editor's (`defaults write com.nickvance.imagecompress inspectorDefaultCaptions differs`, or `always`).
+    @AppStorage("inspectorDefaultCaptions") private var inspectorCaptions = InspectorCaptions.off
     @State private var dropTargeted = false
     @State private var comparing: JobItem?
     @State private var savingPreset = false
@@ -73,8 +73,8 @@ struct ContentView: View {
     private var goal: GoalModel { GoalModel(store: store, inherited: lower) }
 
     private var inspectorRole: DefaultsRole {
-        guard inspectorCaptions else { return .none }
-        return .run(preset: store.preset?.name, presetOptions: store.preset?.options ?? Options(),
+        guard inspectorCaptions != .off else { return .none }
+        return .run(onlyDiffering: inspectorCaptions == .differs, preset: store.preset?.name, presetOptions: store.preset?.options ?? Options(),
                     defaults: AppSettings.shared.base.merged(over: schemaStore.schema.defaults),
                     openDefaults: { if let p = SettingsPane.forOption($0) { SettingsRouter.shared.pane = p; openSettings() } })
     }
