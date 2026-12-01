@@ -349,7 +349,7 @@ fn cmd_preview(a: PreviewArgs) -> R {
     o.history = false;
     o.dry_run = false;
     o.min_size = 0;
-    o.jobs = 1;
+    o.jobs = 0; // one file, so every core: oxipng and imagequant share this pool
     o.destination = "in-place".into();
     o.originals = compress_core::options::Originals::Keep;
     o.replace_if = compress_core::options::ReplaceIf::Always;
