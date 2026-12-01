@@ -28,7 +28,7 @@ pub fn quality_to_distance(q: u8) -> f32 {
 
 fn encode_inner(im: &Rgba, lossless: bool, distance: f32, effort: u32, progressive: bool) -> CResult<Vec<u8>> {
     let alpha = im.has_alpha();
-    let runner = if (im.w as u64) * (im.h as u64) > 1_000_000 { ThreadsRunner::default().into() } else { None::<ThreadsRunner> };
+    let runner = if (im.w as u64) * (im.h as u64) > 1_000_000 { ThreadsRunner::new(None, Some(crate::pipeline::codec_threads())) } else { None::<ThreadsRunner> };
     let prl: Option<&dyn jpegxl_rs::parallel::ParallelRunner> = runner.as_ref().map(|r| r as &dyn jpegxl_rs::parallel::ParallelRunner);
     let mut enc = encoder_builder()
         .has_alpha(alpha)
@@ -101,7 +101,7 @@ fn encode_raw(im: &Rgba, lossless: bool, distance: f32, effort: u32, progressive
             }
         };
         if (im.w as u64) * (im.h as u64) > 1_000_000 {
-            g.1 = JxlThreadParallelRunnerCreate(null(), JxlThreadParallelRunnerDefaultNumWorkerThreads());
+            g.1 = JxlThreadParallelRunnerCreate(null(), crate::pipeline::codec_threads());
             chk(JxlEncoderSetParallelRunner(enc, JxlThreadParallelRunner, g.1), "runner")?;
         }
         let boxes = emb.exif.is_some() || emb.xmp.is_some();

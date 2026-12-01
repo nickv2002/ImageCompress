@@ -26,7 +26,7 @@ pub struct EncOpts {
     pub speed: i32,
     /// 8 | 10 | 12
     pub depth: u32,
-    /// 0 = all cores
+    /// 0 = this thread's codec budget (all cores outside a batch)
     pub threads: i32,
     pub icc: Option<Vec<u8>>,
     /// Raw TIFF payload.
@@ -82,7 +82,7 @@ unsafe fn new_encoder(o: &EncOpts) -> *mut a::avifEncoder {
     (*enc).quality = o.quality;
     (*enc).qualityAlpha = o.alpha_quality;
     (*enc).speed = o.speed;
-    (*enc).maxThreads = if o.threads > 0 { o.threads } else { std::thread::available_parallelism().map(|n| n.get() as i32).unwrap_or(4) };
+    (*enc).maxThreads = if o.threads > 0 { o.threads } else { crate::pipeline::codec_threads() as i32 };
     enc
 }
 
@@ -165,7 +165,7 @@ unsafe fn current_image(img: *mut a::avifImage) -> CResult<Decoded> {
 
 unsafe fn open_decoder(data: &[u8]) -> CResult<*mut a::avifDecoder> {
     let d = a::avifDecoderCreate();
-    (*d).maxThreads = std::thread::available_parallelism().map(|n| n.get() as i32).unwrap_or(4);
+    (*d).maxThreads = crate::pipeline::codec_threads() as i32;
     let r = chk(a::avifDecoderSetIOMemory(d, data.as_ptr(), data.len()), "io").and_then(|_| chk(a::avifDecoderParse(d), "parse"));
     if let Err(e) = r {
         a::avifDecoderDestroy(d);

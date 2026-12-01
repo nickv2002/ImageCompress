@@ -9,6 +9,7 @@ use crate::undo::{self, Undo};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
@@ -29,12 +30,14 @@ pub fn run(paths: &[PathBuf], o: &Options, cancel: &AtomicBool, emit: &(dyn Fn(J
     emit(JobEvent::Queued { files: files.len() });
     let plan = Plan::build(&files, o);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(o.jobs).build().expect("pool");
+    let budget = codec_budget(ncpu(), pool.current_num_threads(), files.len());
     let tot = Mutex::new((0usize, 0usize, 0usize, 0u64, 0u64));
     pool.install(|| {
         files.par_iter().for_each(|p| {
             if cancel.load(Ordering::Relaxed) {
                 return;
             }
+            let _codec_threads = CodecThreads::set(budget);
             emit(JobEvent::Started { path: p.clone() });
             let r = process(p, o, &plan, emit);
             let mut t = tot.lock().unwrap();
@@ -59,6 +62,46 @@ pub fn run(paths: &[PathBuf], o: &Options, cancel: &AtomicBool, emit: &(dyn Fn(J
     let t = tot.into_inner().unwrap();
     emit(JobEvent::Totals { processed: t.0, skipped: t.1, failed: t.2, in_bytes: t.3, out_bytes: t.4 });
     Outcome { processed: t.0, skipped: t.1, failed: t.2 }
+}
+
+thread_local! {
+    /// Threads one multi-threaded codec instance (libaom/dav1d, libjxl) may start on this thread; 0 = not set.
+    static CODEC_THREADS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn ncpu() -> usize {
+    std::thread::available_parallelism().map_or(4, |n| n.get())
+}
+
+/// Threads for each codec instance when `files` files run on `workers` workers sharing `ncpu` CPUs: the CPUs split
+/// among the files that actually run at once. Codec pools of ncpu threads per file oversubscribe a batch
+/// (jobs x ncpu threads), which costs 10-20% on SMT x86; a lone file still gets every CPU.
+pub fn codec_budget(ncpu: usize, workers: usize, files: usize) -> usize {
+    (ncpu / workers.min(files).max(1)).max(1)
+}
+
+/// The codec thread budget for work on this thread: the running file's share inside `run`, all CPUs elsewhere.
+pub(crate) fn codec_threads() -> usize {
+    match CODEC_THREADS.with(Cell::get) {
+        0 => ncpu(),
+        n => n,
+    }
+}
+
+/// Sets this thread's codec budget for one file and restores the previous value on drop (rayon may run another
+/// file's task on this thread while it waits inside oxipng/imagequant).
+struct CodecThreads(usize);
+
+impl CodecThreads {
+    fn set(n: usize) -> Self {
+        CodecThreads(CODEC_THREADS.with(|c| c.replace(n)))
+    }
+}
+
+impl Drop for CodecThreads {
+    fn drop(&mut self) {
+        CODEC_THREADS.with(|c| c.set(self.0));
+    }
 }
 
 fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync)) -> Result<Res, String> {
@@ -320,4 +363,38 @@ fn folder_error(dir: &Path, e: &std::io::Error) -> String {
         },
     };
     format!("cannot write to {}: {why}", dir.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codec_budget_splits_cpus_among_running_files() {
+        assert_eq!(codec_budget(8, 8, 16), 1); // full batch: one thread per file
+        assert_eq!(codec_budget(16, 16, 16), 1);
+        assert_eq!(codec_budget(16, 8, 16), 2); // --jobs 8 on 16 CPUs
+        assert_eq!(codec_budget(8, 4, 4), 2); // divides by files running, not by CPUs
+        assert_eq!(codec_budget(8, 8, 4), 2); // fewer files than workers
+        assert_eq!(codec_budget(16, 16, 1), 16); // a lone file (preview) gets every CPU
+        assert_eq!(codec_budget(8, 16, 16), 1); // more jobs than CPUs
+        assert_eq!(codec_budget(6, 4, 4), 1); // rounds down, never 0
+        assert_eq!(codec_budget(8, 8, 0), 8); // empty run
+    }
+
+    #[test]
+    fn codec_threads_scoped_to_the_file() {
+        let all = codec_threads();
+        assert_eq!(all, ncpu());
+        {
+            let _a = CodecThreads::set(2);
+            assert_eq!(codec_threads(), 2);
+            {
+                let _b = CodecThreads::set(3);
+                assert_eq!(codec_threads(), 3);
+            }
+            assert_eq!(codec_threads(), 2);
+        }
+        assert_eq!(codec_threads(), all);
+    }
 }
