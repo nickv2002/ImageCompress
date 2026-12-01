@@ -107,6 +107,7 @@ struct DefaultsSettings: View {
     @State private var settings = AppSettings.shared
     @State private var schemaStore = SchemaStore.shared
     @State private var store = PresetStore.shared
+    @AppStorage(InspectorCaptions.key) private var inspectorCaptions = InspectorCaptions.standard
 
     /// Catalog panels shown here in full (Output without format, which the toolbar and presets own).
     static let panelIDs: Set<String> = ["output", "resize", "metadata"]
@@ -134,6 +135,13 @@ struct DefaultsSettings: View {
             Section {
                 form(OptionCatalog.general)
             } header: { Text("Which files are processed") }
+            Section {
+                Picker("Show default hints in the inspector", selection: $inspectorCaptions) {
+                    ForEach(InspectorCaptions.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Under an option in the main window's inspector, say what your default is, with Use Default where the preset sets something else. When different shows this only for options whose value is not your default.")
+            }
             if let e = settings.saveError {
                 Text(e).font(.caption).foregroundStyle(.red)
             }

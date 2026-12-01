@@ -23,8 +23,20 @@ struct OptionsForm: View {
     }
 }
 
-/// The `inspectorDefaultCaptions` experiment: no captions, captions where a row differs from your default, or on every row.
-enum InspectorCaptions: String { case off, differs, always }
+/// The `inspectorDefaultCaptions` preference (Settings → Defaults): no captions, captions where a row differs from
+/// your default (the default), or on every row.
+enum InspectorCaptions: String, CaseIterable {
+    case off, differs, always
+    static let key = "inspectorDefaultCaptions"
+    static let standard = InspectorCaptions.differs
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .differs: "When different"
+        case .always: "Always"
+        }
+    }
+}
 
 /// What a row says about your defaults.
 enum DefaultsRole {
@@ -35,7 +47,7 @@ enum DefaultsRole {
     /// Editing your defaults: the names of the presets that set this option themselves.
     case defaults(overriddenBy: (String) -> [String])
     /// The main window's inspector (one-run changes) over `presetOptions` and `defaults` (your defaults resolved
-    /// over the built-in ones). Off unless the `inspectorDefaultCaptions` preference asks for it (an experiment).
+    /// over the built-in ones). Set by the `inspectorDefaultCaptions` preference; `.none` when it is off.
     /// `onlyDiffering`: caption only the rows whose value is not your default.
     case run(onlyDiffering: Bool, preset: String?, presetOptions: Options, defaults: Options, openDefaults: (String) -> Void)
 }

@@ -65,6 +65,15 @@ In the preset editor (Settings → Presets) every option says where its value co
 - *This preset sets this. Your default: Keep. Use Default* means the preset overrides it. **Use Default** removes the
   option from the preset, so it follows your default again.
 
+In the main window's inspector, an option whose value is not your default says so. *Preset “Web” sets this. Your
+default: Keep. Use Default* means the preset chose something else; **Use Default** uses your default for this run.
+*Changed for this run. Otherwise: ...* means you changed it in the inspector; ↺ puts it back. To see these hints on
+every option (*Your default: ... Change in Settings…* where nothing changes it), or on none, choose **Always** or
+**Off** for **Show default hints in the inspector** at the bottom of Settings → Defaults.
+
+{% comment %}TODO(screenshots): retake "options-inspector" so it shows a "Your default" hint under an option the
+preset changes.{% endcomment %}
+
 Your defaults are shared: the Finder menu and the `imgcompress` command use the same file. Presets you made earlier
 keep any option they set, even one equal to the default at the time, so changing a default never changes what such a
 preset explicitly chose. Use **Use Default** on those options if you want them to follow your default.

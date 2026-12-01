@@ -8,8 +8,8 @@ struct ContentView: View {
     @State private var selection = Set<UUID>()
     @AppStorage("showInspector") private var showInspector = false
     @AppStorage("showAdvancedOptions") private var showAdvanced = false
-    /// Experiment: "Your default" captions in the inspector, like the preset editor's (`defaults write com.nickvance.imagecompress inspectorDefaultCaptions differs`, or `always`).
-    @AppStorage("inspectorDefaultCaptions") private var inspectorCaptions = InspectorCaptions.off
+    /// "Your default" captions in the inspector, like the preset editor's (Settings → Defaults; differs unless set to off or always).
+    @AppStorage(InspectorCaptions.key) private var inspectorCaptions = InspectorCaptions.standard
     @State private var dropTargeted = false
     @State private var comparing: JobItem?
     @State private var savingPreset = false
