@@ -668,8 +668,10 @@ struct UndoStoreTests {
         store.overrides["originals"] = .string("delete")
         #expect(store.redoOffer.isEmpty)
         #expect(store.applyOffer.ids == [row.id] && store.applyOffer.keys == ["originals"])
+        #expect(store.banner == .apply([row.id], JobStore.applyWording(["originals"], count: 1, originals: "delete")))
+        if case .apply(_, let w) = store.banner { #expect(w.deletes && w.button == "Delete Originals…") }
         store.overrides["originals"] = .string("keep")
-        #expect(store.applyOffer.ids.isEmpty)
+        #expect(store.applyOffer.ids.isEmpty && store.banner == .none)
         store.overrides["originals"] = .string("delete")
 
         await store.applyFileSettings([row.id], executable: cliBinary)
@@ -682,12 +684,58 @@ struct UndoStoreTests {
         // an encoding option still means compressing again
         store.overrides["png-optimize-level"] = .int(1)
         #expect(store.redoOffer == [row.id] && store.applyOffer.ids.isEmpty)
+        #expect(store.banner == .redo([row.id]))
+        // with a file-handling change as well, compressing again wins (it puts the original back first)
+        store.overrides["suffix"] = .string("-x")
+        #expect(store.banner == .redo([row.id]))
+        store.overrides["suffix"] = nil
         store.overrides["png-optimize-level"] = nil
 
         // Undo still brings the deleted original back
         try await undo.undo(try #require(store.items[0].undoID), executable: cliBinary)
         #expect(try Data(contentsOf: file) == original)
         #expect(!FileManager.default.fileExists(atPath: output))
+    }
+
+    /// The apply bar's text and button for each kind of file-handling change; deleting asks first.
+    @Test func applyBannerWording() {
+        typealias W = JobStore.ApplyWording
+        let w = JobStore.applyWording
+        #expect(w(["originals"], 1, "delete") == W(text: "Originals are now deleted. Delete this image's original?", button: "Delete Originals…", deletes: true))
+        #expect(w(["originals"], 3, "delete").text == "Originals are now deleted. Delete the originals of these 3 images?")
+        #expect(w(["originals"], 2, "trash") == W(text: "Originals now go to the Trash. Move the originals of these 2 images there?", button: "Move to Trash", deletes: false))
+        #expect(w(["originals"], 1, "keep") == W(text: "Originals are now kept. Put this image's original back?", button: "Put Back", deletes: false))
+        #expect(w(["suffix"], 1, "trash") == W(text: "The suffix changed. Rename this result?", button: "Rename", deletes: false))
+        #expect(w(["destination"], 4, "trash") == W(text: "The destination changed. Move these 4 results there?", button: "Move", deletes: false))
+        #expect(w(["destination", "suffix"], 1, "trash").button == "Move")
+        #expect(w(["preserve-dates"], 2, "trash") == W(text: "Give these 2 results their originals' dates?", button: "Set Dates", deletes: false))
+        #expect(w(["suffix", "preserve-dates"], 1, "trash") == W(text: "File settings changed. Apply them to this image's files?", button: "Apply", deletes: false))
+        // several changes that include deleting originals still ask first
+        #expect(w(["originals", "suffix"], 2, "delete") == W(text: "File settings changed. Apply them to the files of these 2 images?", button: "Apply…", deletes: true))
+        // a suffix change while originals are set to delete deletes nothing
+        #expect(!w(["suffix"], 1, "delete").deletes)
+
+        let one = JobStore.deleteConfirmation(count: 1, keepUndo: true)
+        #expect(one.title == "Delete the original?" && one.message.contains("Undo can still bring them back for 24 hours"))
+        let many = JobStore.deleteConfirmation(count: 5, keepUndo: false)
+        #expect(many.title == "Delete 5 originals?" && !many.message.contains("Undo"))
+    }
+
+    /// Images skipped because the conversion came out larger get their own bar; any settings change replaces it.
+    @Test func largerConversionsBannerComesFirst() throws {
+        let dir = try tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let presets = PresetStore(directory: dir.appendingPathComponent("Presets"), order: dir.appendingPathComponent("o.json"))
+        let store = JobStore(presets: presets, defaults: UserDefaults(suiteName: "ic-test-\(UUID().uuidString)")!,
+                             undoStore: UndoStore(root: dir.appendingPathComponent("root"), tempRoot: dir.appendingPathComponent("tmp")))
+        store.overrides["format"] = .string("webp")
+        var row = JobItem(path: dir.appendingPathComponent("a.png").path, isDirectory: false)
+        row.status = .skipped("not smaller")
+        row.madeWith = store.effectiveOptions
+        store.items = [row]
+        #expect(store.banner == .larger([row.id]))
+        store.dismissRedoOffer()
+        #expect(store.banner == .none)
     }
 
     @Test func sameFormatIsNotAConversion() {

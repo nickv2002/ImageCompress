@@ -686,6 +686,60 @@ final class JobStore {
         compressAgain(ids)
     }
 
+    /// What the settings banner shows. Only one at a time, in this order: larger conversions, then process
+    /// again (it puts originals back and redoes everything, so it covers any file-handling change too), then
+    /// apply the file-handling settings.
+    enum Banner: Equatable {
+        case none
+        case larger([UUID])
+        case redo([UUID])
+        case apply([UUID], ApplyWording)
+        var ids: [UUID] {
+            switch self { case .none: []; case .larger(let i), .redo(let i), .apply(let i, _): i }
+        }
+    }
+    var banner: Banner {
+        let larger = largerConversions
+        if !larger.isEmpty { return .larger(larger) }
+        let redo = redoOffer
+        if !redo.isEmpty { return .redo(redo) }
+        let apply = applyOffer
+        guard !apply.ids.isEmpty else { return .none }
+        let originals = effectiveOptions.string("originals") ?? schemaDefaults.string("originals") ?? "trash"
+        return .apply(apply.ids, Self.applyWording(apply.keys, count: apply.ids.count, originals: originals))
+    }
+
+    struct ApplyWording: Equatable {
+        var text: String
+        var button: String
+        /// Deleting originals asks first; the button title then ends in "…".
+        var deletes: Bool
+    }
+
+    /// What the apply offer says and does, from the file-handling options that changed and the current
+    /// Originals setting.
+    static func applyWording(_ keys: Set<String>, count n: Int, originals: String) -> ApplyWording {
+        let deletes = keys.contains("originals") && originals == "delete"
+        let one = n == 1
+        if keys == ["originals"] {
+            switch originals {
+            case "delete": return .init(text: one ? "Originals are now deleted. Delete this image's original?" : "Originals are now deleted. Delete the originals of these \(n) images?", button: "Delete Originals…", deletes: true)
+            case "keep": return .init(text: one ? "Originals are now kept. Put this image's original back?" : "Originals are now kept. Put the originals of these \(n) images back?", button: "Put Back", deletes: false)
+            default: return .init(text: one ? "Originals now go to the Trash. Move this image's original there?" : "Originals now go to the Trash. Move the originals of these \(n) images there?", button: "Move to Trash", deletes: false)
+            }
+        }
+        if keys == ["suffix"] { return .init(text: one ? "The suffix changed. Rename this result?" : "The suffix changed. Rename these \(n) results?", button: "Rename", deletes: false) }
+        if keys.isSubset(of: ["destination", "suffix"]) { return .init(text: one ? "The destination changed. Move this result there?" : "The destination changed. Move these \(n) results there?", button: "Move", deletes: false) }
+        if keys == ["preserve-dates"] { return .init(text: one ? "Give this result its original's date?" : "Give these \(n) results their originals' dates?", button: "Set Dates", deletes: false) }
+        return .init(text: one ? "File settings changed. Apply them to this image's files?" : "File settings changed. Apply them to the files of these \(n) images?", button: deletes ? "Apply…" : "Apply", deletes: deletes)
+    }
+
+    /// Title and message of the confirmation before originals are deleted.
+    static func deleteConfirmation(count n: Int, keepUndo: Bool) -> (title: String, message: String) {
+        (n == 1 ? "Delete the original?" : "Delete \(n) originals?",
+         keepUndo ? "They are removed now, also from the Trash. Undo can still bring them back for 24 hours." : "They are removed now, also from the Trash.")
+    }
+
     /// Hides the banner until the settings change again or another run finishes.
     func dismissRedoOffer() { offerDismissedAt = effectiveOptions }
 

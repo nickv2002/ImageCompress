@@ -33,6 +33,18 @@ scripts/check_cli_mac.sh      # verification
 
 `compress_core::gif_codec::find_gifsicle` searches, in order: `<exe dir>/gifsicle`, `<exe dir>/../Helpers/gifsicle`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, then `PATH`. The app bundle layout `Contents/MacOS/imgcompress` + `Contents/Helpers/gifsicle` needs no change. Note the Homebrew fallbacks mean a developer machine can satisfy the lookup without the bundled copy; `tools --check` prints the resolved path, which is what the check script asserts on.
 
+## Tests
+
+`make test` runs `cargo test` and the Swift tests (`macos/Tests`, Swift Testing). The app's decisions live in testable types rather than in views. For example, `JobStore.banner` picks the settings bar after a run (larger conversions, Compress Again, or apply file settings), and `JobStore.applyWording` picks its text and button. The views only draw what those return, so unit tests cover what a bar says and does without driving the UI.
+
+**Someday: one UI smoke test.** There is no XCUITest target. When the app has outside users, or a view-level bug gets through (a bar that is wired up but never appears), add a single UI test, not one per message:
+- Launch with arguments for throwaway settings, Undo folder and Trash.
+- Run one fixture.
+- Change Originals.
+- Check that the bar appears with accessibility identifiers and that its button acts.
+
+This needs a UI test target in `macos/project.yml`, those launch arguments, and Accessibility permission for the test runner.
+
 ## Other targets
 
 Linux (`scripts/build_linux.sh`) and releases (`scripts/release.sh`) are described in the implementation plan.
