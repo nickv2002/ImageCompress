@@ -42,6 +42,24 @@ enum Cmd {
     Open(OpenArgs),
     /// Revert one finished job from its `undo` record (a JSON file)
     Undo { record: PathBuf },
+    /// Apply changed originals, destination, suffix or preserve-dates settings to one finished job without
+    /// encoding again; prints the updated undo record (used by the Mac app)
+    #[command(hide = true)]
+    Apply {
+        record: PathBuf,
+        /// The file the job read
+        #[arg(long)]
+        source: PathBuf,
+        /// JSON options the job ran with (only the file-handling keys matter)
+        #[arg(long)]
+        from: PathBuf,
+        /// JSON options to apply
+        #[arg(long)]
+        to: PathBuf,
+        /// Where to keep a copy of an original that is about to go, so Undo still works
+        #[arg(long)]
+        backup_dir: Option<PathBuf>,
+    },
     /// Encode one file with the effective options and report the size
     Preview(PreviewArgs),
     /// How close a compressed image looks to the original (SSIMULACRA2: 100 = identical, 88 and up = visually lossless)
@@ -640,6 +658,15 @@ fn dispatch(cli: Cli) -> R {
         Cmd::Undo { record } => {
             let u: compress_core::undo::Undo = serde_json::from_str(&std::fs::read_to_string(&record).map_err(failed)?).map_err(failed)?;
             compress_core::undo::undo(&u).map_err(failed)?;
+            Ok(0)
+        }
+        Cmd::Apply { record, source, from, to, backup_dir } => {
+            let read = |p: &PathBuf| std::fs::read_to_string(p).map_err(failed);
+            let u: compress_core::undo::Undo = serde_json::from_str(&read(&record)?).map_err(failed)?;
+            let old: compress_core::options::Options = serde_json::from_str(&read(&from)?).map_err(usage)?;
+            let new: compress_core::options::Options = serde_json::from_str(&read(&to)?).map_err(usage)?;
+            let out = compress_core::undo::apply(&u, &source, &old, &new, backup_dir.as_deref()).map_err(failed)?;
+            print_json(&out);
             Ok(0)
         }
         Cmd::Presets { sub } => cmd_presets(sub),

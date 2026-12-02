@@ -12,6 +12,8 @@ struct ContentView: View {
     @AppStorage(InspectorCaptions.key) private var inspectorCaptions = InspectorCaptions.standard
     @State private var dropTargeted = false
     @State private var comparing: JobItem?
+    /// Rows waiting on the confirmation before their originals are deleted.
+    @State private var confirmingApply: [UUID] = []
     @State private var savingPreset = false
     @State private var newPresetName = ""
     @Environment(\.openSettings) private var openSettings
@@ -150,17 +152,29 @@ struct ContentView: View {
         .accessibilityLabel("Images")
     }
 
-    /// A quiet offer after the settings changed: compress the finished images again from their originals.
-    /// Pinned above the footer, never modal, and gone after a dismiss until the settings change again.
+    /// A quiet offer after the settings changed: compress the finished images again from their originals, or,
+    /// when only file handling changed (originals, destination, suffix, dates), apply that to the files as they
+    /// are. Pinned above the footer, never modal, and gone after a dismiss until the settings change again.
     /// Or, right after a run, an offer to keep the conversions that were skipped because they came out larger.
     private var redoBanner: some View {
         let larger = store.largerConversions
-        let ids = larger.isEmpty ? store.redoOffer : larger
+        let redo = larger.isEmpty ? store.redoOffer : []
+        let apply = larger.isEmpty && redo.isEmpty ? store.applyOffer : (ids: [], keys: [])
+        let ids = !larger.isEmpty ? larger : !redo.isEmpty ? redo : apply.ids
         let target = store.effectiveOptions.string("format").map { AxisTags.formatShort($0) } ?? ""
         return VStack(spacing: 0) { if !ids.isEmpty {
             HStack(spacing: 10) {
-                Image(systemName: larger.isEmpty ? "arrow.triangle.2.circlepath" : "arrow.up.right.square").foregroundStyle(.secondary).accessibilityHidden(true)
-                if larger.isEmpty {
+                Image(systemName: !larger.isEmpty ? "arrow.up.right.square" : !redo.isEmpty ? "arrow.triangle.2.circlepath" : "folder.badge.gearshape")
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+                if !larger.isEmpty {
+                    Text(ids.count == 1 ? "This image was skipped: as \(target) it would be larger than the original."
+                                        : "\(ids.count) images were skipped: as \(target) they would be larger than the originals.")
+                        .lineLimit(2)
+                    Button("Convert Anyway") { store.keepLargerConversions(ids) }
+                        .controlSize(.small)
+                        .help("Keep converted files even when they are larger (Keep results: If smaller, or converted), and convert these now")
+                        .accessibilityLabel(ids.count == 1 ? "Convert the image anyway" : "Convert \(ids.count) images anyway")
+                } else if !redo.isEmpty {
                     Text(ids.count == 1 ? "Settings changed. Process this image again with them?"
                                         : "Settings changed. Process these \(ids.count) images again with them?")
                         .lineLimit(2)
@@ -169,13 +183,13 @@ struct ContentView: View {
                         .help("Put back any originals and process them with the current settings")
                         .accessibilityLabel(ids.count == 1 ? "Process the image again" : "Process \(ids.count) images again")
                 } else {
-                    Text(ids.count == 1 ? "This image was skipped: as \(target) it would be larger than the original."
-                                        : "\(ids.count) images were skipped: as \(target) they would be larger than the originals.")
-                        .lineLimit(2)
-                    Button("Convert Anyway") { store.keepLargerConversions(ids) }
-                        .controlSize(.small)
-                        .help("Keep converted files even when they are larger (Keep results: If smaller, or converted), and convert these now")
-                        .accessibilityLabel(ids.count == 1 ? "Convert the image anyway" : "Convert \(ids.count) images anyway")
+                    let w = applyWording(apply.keys, count: ids.count)
+                    Text(w.text).lineLimit(2)
+                    Button(w.deletes ? w.button + "…" : w.button) {
+                        if w.deletes { confirmingApply = ids } else { Task { await store.applyFileSettings(ids) } }
+                    }
+                    .controlSize(.small)
+                    .help("Applies the new settings to the files as they are, without compressing them again")
                 }
                 Button { withAnimation(.snappy) { store.dismissRedoOffer() } } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).controlSize(.small).foregroundStyle(.secondary)
@@ -189,10 +203,36 @@ struct ContentView: View {
             .padding(10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(larger.isEmpty ? "Settings changed" : "Larger conversions skipped")
+            .accessibilityLabel(!larger.isEmpty ? "Larger conversions skipped" : "Settings changed")
         } }
         // the settings change from the toolbar, outside any animation: slide in and out here
         .animation(.snappy, value: ids.isEmpty)
+        .confirmationDialog(confirmingApply.count == 1 ? "Delete the original?" : "Delete \(confirmingApply.count) originals?",
+                            isPresented: Binding(get: { !confirmingApply.isEmpty }, set: { if !$0 { confirmingApply = [] } })) {
+            Button("Delete", role: .destructive) { let ids = confirmingApply; Task { await store.applyFileSettings(ids) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(AppSettings.shared.keepUndo ? "They are removed now, also from the Trash. Undo can still bring them back for 24 hours." : "They are removed now, also from the Trash.")
+        }
+    }
+
+    /// What the apply offer says and does, from the file-handling options that changed.
+    private func applyWording(_ keys: Set<String>, count n: Int) -> (text: String, button: String, deletes: Bool) {
+        let now = store.effectiveOptions
+        let originals = now.string("originals") ?? SchemaStore.shared.schema.defaultValue("originals").flatMap { if case .string(let s) = $0 { s } else { nil } } ?? "trash"
+        let deletes = keys.contains("originals") && originals == "delete"
+        let one = n == 1
+        if keys == ["originals"] {
+            switch originals {
+            case "delete": return (one ? "Originals are now deleted. Delete this image's original?" : "Originals are now deleted. Delete the originals of these \(n) images?", "Delete Originals", true)
+            case "keep": return (one ? "Originals are now kept. Put this image's original back?" : "Originals are now kept. Put the originals of these \(n) images back?", "Put Back", false)
+            default: return (one ? "Originals now go to the Trash. Move this image's original there?" : "Originals now go to the Trash. Move the originals of these \(n) images there?", "Move to Trash", false)
+            }
+        }
+        if keys == ["suffix"] { return (one ? "The suffix changed. Rename this result?" : "The suffix changed. Rename these \(n) results?", "Rename", false) }
+        if keys.isSubset(of: ["destination", "suffix"]) { return (one ? "The destination changed. Move this result there?" : "The destination changed. Move these \(n) results there?", "Move", false) }
+        if keys == ["preserve-dates"] { return (one ? "Give this result its original's date?" : "Give these \(n) results their originals' dates?", "Set Dates", false) }
+        return (one ? "File settings changed. Apply them to this image's files?" : "File settings changed. Apply them to the files of these \(n) images?", "Apply", deletes)
     }
 
     private func compareSelection() {

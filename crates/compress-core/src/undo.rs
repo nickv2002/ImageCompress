@@ -232,3 +232,157 @@ pub fn remove_twin_in(dirs: &[PathBuf], dev: u64, ino: u64) -> bool {
     }
     false
 }
+
+/// Applies file-handling settings that changed after a job finished (`originals`, `destination`, `suffix`,
+/// `preserve_dates`) to its files without encoding again, and returns the updated undo record. Refuses,
+/// changing nothing, if the output was edited or is gone, or a target name is taken.
+///
+/// A result that replaced its source under the same name (in place) cannot move: its original only exists as
+/// the backup, so that needs compressing again from the original, and the error says so ([`NEEDS_AGAIN`]).
+/// `backup_dir`: where a copy of an original that is about to go is kept, so Undo still works.
+pub fn apply(u: &Undo, source: &Path, old: &crate::options::Options, new: &crate::options::Options, backup_dir: Option<&Path>) -> Result<Undo, String> {
+    apply_with(u, source, old, new, backup_dir, &crate::pipeline::move_to_trash, &trash_dirs)
+}
+
+/// The start of the error for a change only Compress Again can make (the app matches it).
+pub const NEEDS_AGAIN: &str = "needs compressing again";
+
+/// [`apply`] with the Trash and its folders passed in (tests use a folder of their own).
+#[doc(hidden)]
+pub fn apply_with(
+    u: &Undo, source: &Path, old: &crate::options::Options, new: &crate::options::Options, backup_dir: Option<&Path>,
+    trash: &dyn Fn(&Path) -> Result<(), String>, trash_dirs: &dyn Fn(&Path) -> Vec<PathBuf>,
+) -> Result<Undo, String> {
+    use crate::options::Originals::*;
+    let meta = fs::metadata(&u.output).map_err(|_| format!("{} is gone", u.output.display()))?;
+    if meta.len() != u.out_size || hash_file(&u.output)? != u.out_hash {
+        return Err("the file changed after it was compressed; not changing it".into());
+    }
+    let mut out = u.clone();
+    let replaced = u.output == source;
+
+    // Where the result lives. Only when the location settings changed: a name the run numbered or tagged
+    // to avoid a collision is not what `dest_for` gives, and must not move on an unrelated change.
+    let mut moved: Option<(PathBuf, PathBuf)> = None;
+    if old.destination != new.destination || old.suffix != new.suffix {
+        let ext = u.output.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let to = crate::outputs::dest_for(source, ext, new, None);
+        if replaced || to == source {
+            return Err(format!("{NEEDS_AGAIN}: the result replaced its original in place"));
+        }
+        if to != u.output {
+            relocate(&u.output, &to)?;
+            out.output = to.clone();
+            moved = Some((u.output.clone(), to));
+        }
+    }
+    let undo_move = |e: String| -> String {
+        if let Some((from, to)) = &moved { let _ = relocate(to, from); }
+        e
+    };
+
+    // The original.
+    if old.originals != new.originals {
+        let at = out.restore.iter().position(|r| r.path == source);
+        let res: Result<(), String> = match (old.originals, new.originals, at) {
+            // A same-name result took the original's place: only its Trash copy can still go.
+            (Trash, Keep | Delete, Some(i)) if replaced => remove_trash_twin(&out.restore[i].backup, source, trash_dirs),
+            _ if replaced => Ok(()),
+            (Keep, Trash | Delete, _) => {
+                if !source.exists() {
+                    Err(format!("{} is no longer there", source.display()))
+                } else {
+                    // Keep a copy first, as a run does, so Undo can still bring it back.
+                    let backup_copy = match backup_dir { Some(d) => Some(backup(d, source)?), None => None };
+                    let r = if new.originals == Trash { trash(source) } else { fs::remove_file(source).map_err(|e| e.to_string()) };
+                    match (r, backup_copy) {
+                        (Ok(()), Some(b)) => { out.restore.push(Restore { path: source.to_path_buf(), backup: b }); Ok(()) }
+                        (Ok(()), None) => Ok(()),
+                        (Err(e), b) => {
+                            if let Some(b) = b { let _ = fs::remove_file(&b); if let Some(s) = b.parent() { let _ = fs::remove_dir(s); } }
+                            Err(e)
+                        }
+                    }
+                }
+            }
+            (Trash, Delete, Some(i)) => remove_trash_twin(&out.restore[i].backup, source, trash_dirs),
+            (Delete, Trash, Some(i)) => {
+                if source.exists() {
+                    Err(format!("{} already exists; not overwriting", source.display()))
+                } else {
+                    // Under its own name, so the Finder's Put Back works; a hard link keeps the backup its twin,
+                    // which Undo needs to take the Trash copy away again.
+                    let b = out.restore[i].backup.clone();
+                    let linked = fs::hard_link(&b, source).is_ok() || copy_file(&b, source).is_ok();
+                    if !linked { Err(format!("could not put {} back to move it to the Trash", source.display())) }
+                    else if let Err(e) = trash(source) { let _ = fs::remove_file(source); Err(e) }
+                    else { Ok(()) }
+                }
+            }
+            (Trash | Delete, Keep, Some(i)) => {
+                if source.exists() {
+                    Err(format!("{} already exists; not overwriting", source.display()))
+                } else {
+                    let b = out.restore[i].backup.clone();
+                    let twin = twin_id(&b);
+                    place(&b, source, false).map(|()| {
+                        if let Some((dev, ino)) = twin { remove_twin_in(&trash_dirs(source), dev, ino); }
+                        out.restore.remove(i);
+                    })
+                }
+            }
+            (Trash | Delete, _, None) => Err("there is no copy of the original to work with (Undo was off)".into()),
+            _ => Ok(()),
+        };
+        res.map_err(undo_move)?;
+    }
+
+    if new.preserve_dates && !old.preserve_dates {
+        let from = if source.exists() && !replaced { Some(source.to_path_buf()) } else { out.restore.iter().find(|r| r.path == source).map(|r| r.backup.clone()) };
+        if let Some(t) = from.and_then(|p| fs::metadata(p).ok()).and_then(|m| m.modified().ok()) {
+            if let Ok(f) = fs::OpenOptions::new().write(true).open(&out.output) { let _ = f.set_modified(t); }
+        }
+    }
+    Ok(out)
+}
+
+/// Moves a finished file to `to`, never replacing anything there. Creates a missing destination folder.
+fn relocate(from: &Path, to: &Path) -> Result<(), String> {
+    if to.exists() {
+        return Err(format!("{} already exists; not overwriting", to.display()));
+    }
+    if let Some(dir) = to.parent() { fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?; }
+    // a hard link claims the name without replacing (atomically); another volume needs a copy
+    if fs::hard_link(from, to).is_err() {
+        let dir = to.parent().unwrap_or(Path::new("."));
+        let tmp = tempfile::Builder::new().prefix(".imgcompress-").tempfile_in(dir).map_err(|e| e.to_string())?;
+        copy_file(from, tmp.path())?;
+        persist_new(tmp, to).map_err(|e| e.to_string())?;
+    }
+    fs::remove_file(from).map_err(|e| e.to_string())
+}
+
+/// Removes the Trash copy of an original whose backup is a hard link of it. A backup with no other link
+/// is either a copy kept on another volume (which cannot tell which Trash file is the original: refuse) or
+/// the original's Trash copy is already gone (emptied: nothing left to do).
+fn remove_trash_twin(backup: &Path, source: &Path, trash_dirs: &dyn Fn(&Path) -> Vec<PathBuf>) -> Result<(), String> {
+    const NOT_FOUND: &str = "could not find the original in the Trash; delete it there yourself";
+    if source.exists() {
+        return Err(format!("{} is back in its folder; not deleting it", source.display()));
+    }
+    match twin_id(backup) {
+        Some((dev, ino)) => if remove_twin_in(&trash_dirs(source), dev, ino) { Ok(()) } else { Err(NOT_FOUND.into()) },
+        None if same_volume(backup, source) => Ok(()),
+        None => Err(NOT_FOUND.into()),
+    }
+}
+
+/// Were the backup and the source's folder on one volume (so the backup was made as a hard link)?
+#[cfg(unix)]
+fn same_volume(backup: &Path, source: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let dir = source.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    matches!((fs::metadata(backup), fs::metadata(dir)), (Ok(a), Ok(b)) if a.dev() == b.dev())
+}
+#[cfg(not(unix))]
+fn same_volume(_: &Path, _: &Path) -> bool { false }

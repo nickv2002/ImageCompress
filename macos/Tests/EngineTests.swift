@@ -626,6 +626,70 @@ struct UndoStoreTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// A Finder hand-off converted with its own format, then the window got its own settings back. Changing
+    /// Originals afterwards offers to apply that to the files (no Compress Again); run-only options offer
+    /// nothing; an encoding option still offers Compress Again; a change made and taken back is no change.
+    @Test func fileHandlingChangesAreAppliedWithoutCompressingAgain() async throws {
+        guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { Issue.record("build the CLI first (make cli)"); return }
+        let dir = try tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let undo = UndoStore(root: dir.appendingPathComponent("root"), tempRoot: dir.appendingPathComponent("tmp"))
+        let presets = PresetStore(directory: dir.appendingPathComponent("Presets"), order: dir.appendingPathComponent("o.json"))
+        let store = JobStore(presets: presets, defaults: UserDefaults(suiteName: "ic-test-\(UUID().uuidString)")!, undoStore: undo)
+        let file = dir.appendingPathComponent("p.png")
+        try FileManager.default.copyItem(at: repoRoot.appendingPathComponent("fixtures/png/flat_illustration.png"), to: file)
+        let original = try Data(contentsOf: file)
+
+        store.overrides["history"] = .bool(false)
+        store.overrides["originals"] = .string("keep")
+        let windowOwn = store.overrides
+        store.overrides["format"] = .string("webp")   // the hand-off's own format
+        let made = store.effectiveOptions
+        var row = JobItem(path: file.path, isDirectory: false)
+        for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: made, backupDir: undo.backupDir) {
+            guard case .finished(let p, let out, let i, let o, _, _, let info?, _) = e else { continue }
+            let entry = UndoEntry(name: row.name, inBytes: i, outBytes: o, undo: info, source: p)
+            undo.add(entry)
+            row.status = .done; row.inBytes = i; row.outBytes = o; row.output = out; row.undoEntry = entry
+        }
+        row.madeWith = made
+        store.items = [row]
+        let output = try #require(row.output)
+        #expect(output.hasSuffix(".webp") && FileManager.default.fileExists(atPath: file.path))
+
+        // the window's own settings come back (as `restoreAfterHandoff` does): nothing to offer
+        store.overrides = windowOwn
+        store.dismissRedoOffer()
+        #expect(store.redoOffer.isEmpty && store.applyOffer.ids.isEmpty)
+
+        store.overrides["jobs"] = .int(3)
+        #expect(store.redoOffer.isEmpty && store.applyOffer.ids.isEmpty)
+
+        store.overrides["originals"] = .string("delete")
+        #expect(store.redoOffer.isEmpty)
+        #expect(store.applyOffer.ids == [row.id] && store.applyOffer.keys == ["originals"])
+        store.overrides["originals"] = .string("keep")
+        #expect(store.applyOffer.ids.isEmpty)
+        store.overrides["originals"] = .string("delete")
+
+        await store.applyFileSettings([row.id], executable: cliBinary)
+        #expect(store.lastError == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(FileManager.default.fileExists(atPath: output))
+        #expect(store.applyOffer.ids.isEmpty && store.redoOffer.isEmpty)
+        #expect(store.items[0].undoEntry?.undo.restore.count == 1)
+
+        // an encoding option still means compressing again
+        store.overrides["png-optimize-level"] = .int(1)
+        #expect(store.redoOffer == [row.id] && store.applyOffer.ids.isEmpty)
+        store.overrides["png-optimize-level"] = nil
+
+        // Undo still brings the deleted original back
+        try await undo.undo(try #require(store.items[0].undoID), executable: cliBinary)
+        #expect(try Data(contentsOf: file) == original)
+        #expect(!FileManager.default.fileExists(atPath: output))
+    }
+
     @Test func sameFormatIsNotAConversion() {
         #expect(!JobStore.changesFormat("/a/b.JPG", Options(["format": .string("jpeg")])))
         #expect(!JobStore.changesFormat("/a/b.heif", Options(["format": .string("heic")])))

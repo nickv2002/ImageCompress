@@ -199,6 +199,31 @@ final class UndoStore {
         prune()
     }
 
+    /// Applies changed file-handling options (`from` → `to`) to one finished file through the engine, without
+    /// encoding again, and records the new undo state (the result may have moved, an original may now have
+    /// a copy here or be back in its folder). Throws the engine's reason when it refuses.
+    func apply(_ id: UUID, from: Options, to: Options, executable: URL = CLI.executable()) async throws -> UndoEntry {
+        guard let e = entries.first(where: { $0.id == id }) else { throw UndoError.message("This file's undo record is no longer available.") }
+        let tmp = FileManager.default.temporaryDirectory
+        let files = ["record", "from", "to"].map { tmp.appendingPathComponent("imgcompress-apply-\(UUID().uuidString)-\($0).json") }
+        defer { for f in files { try? FileManager.default.removeItem(at: f) } }
+        try JSONEncoder().encode(e.undo).write(to: files[0])
+        try JSONEncoder().encode(from).write(to: files[1])
+        try JSONEncoder().encode(to).write(to: files[2])
+        let r = await CLI.exec(["apply", files[0].path, "--source", e.sourcePath, "--from", files[1].path, "--to", files[2].path,
+                                "--backup-dir", backupDir.path], executable: executable)
+        guard r.ok, let info = try? JSONDecoder().decode(UndoInfo.self, from: r.stdout) else {
+            let msg = r.stderr.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "error: ", with: "")
+            throw UndoError.message(msg.isEmpty ? "The engine gave no result." : msg.prefix(1).uppercased() + msg.dropFirst())
+        }
+        var updated = e
+        updated.undo = info
+        updated.source = e.sourcePath
+        if let i = entries.firstIndex(where: { $0.id == id }) { entries[i] = updated }
+        save()
+        return updated
+    }
+
     /// Names of the volumes holding any of `paths` that have no Trash. One check per volume.
     nonisolated static func volumesWithoutTrash(_ paths: [String]) -> [String] {
         var seen: [URL: Bool] = [:], names: [String] = []

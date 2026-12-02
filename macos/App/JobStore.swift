@@ -557,20 +557,105 @@ final class JobStore {
     /// Skip reasons that other settings can change (not an empty file or an unsupported format).
     static func redoableSkip(_ why: String) -> Bool { why == "not smaller" || why == "unchanged since last run (history)" }
 
-    /// Rows the settings banner offers to process again: finished with other settings than the current ones
-    /// and still undoable, or skipped as not smaller under other settings (nothing was written, so they just
-    /// run again). Empty during a run, and after the banner was dismissed until the settings change.
+    // MARK: What a settings change means for finished rows
+
+    /// Options that only decide where a result lives and what became of its original: a change is applied to
+    /// the files on disk (`applyFileSettings`) instead of compressing again.
+    static let fileHandlingKeys: Set<String> = ["originals", "destination", "suffix", "preserve-dates"]
+    /// Options that only pick the inputs or pace a run, or decide whether a result is kept (it was): nothing to
+    /// do for a finished file.
+    static let ignoredWhenDone: Set<String> = ["jobs", "history", "recursive", "include-hidden", "min-size", "overwrite", "replace-if"]
+    /// The same for a skipped file, which wrote nothing: what happens to originals, or the dates of results,
+    /// can't matter, while the keep rule and history can decide whether it is processed at all.
+    static let ignoredWhenSkipped: Set<String> = ["jobs", "recursive", "include-hidden", "min-size", "originals", "preserve-dates"]
+
+    /// Keys whose values differ, a missing key counting as its default (`defaults`).
+    static func changedKeys(_ a: Options, _ b: Options, defaults: Options = Options()) -> Set<String> {
+        Set(a.values.keys).union(b.values.keys).filter { k in (a[k] ?? defaults[k]) != (b[k] ?? defaults[k]) }
+    }
+
+    enum RowChange: Equatable {
+        case none
+        /// Only file-handling options changed: these keys can be applied without encoding again.
+        case apply(Set<String>)
+        /// Something that changes the encoded image (or, for a skipped file, whether it is processed).
+        case reencode
+    }
+
+    /// What the current settings change for a row. Only keys changed since the settings were last acknowledged
+    /// count (the banner dismissed, or a Finder hand-off giving the window its own settings back), and only
+    /// where they also differ from what the row was made with.
+    func change(for r: JobItem, now: Options, defaults: Options) -> RowChange {
+        guard let m = r.madeWith, !r.isDirectory else { return .none }
+        var keys = Self.changedKeys(m, now, defaults: defaults)
+        if let seen = offerDismissedAt { keys.formIntersection(Self.changedKeys(seen, now, defaults: defaults)) }
+        if case .skipped = r.status { return keys.subtracting(Self.ignoredWhenSkipped).isEmpty ? .none : .reencode }
+        keys.subtract(Self.ignoredWhenDone)
+        // dates are only ever set from the original; turning that off has nothing to undo
+        if (now["preserve-dates"] ?? defaults["preserve-dates"]) != .bool(true) { keys.remove("preserve-dates") }
+        if keys.isEmpty { return .none }
+        guard keys.isSubset(of: Self.fileHandlingKeys) else { return .reencode }
+        // a result that took its original's name can't move: only compressing again from the original can
+        if let e = r.undoEntry, e.undo.output == e.sourcePath, !keys.isDisjoint(with: ["destination", "suffix"]) { return .reencode }
+        return .apply(keys)
+    }
+
+    private var schemaDefaults: Options { SchemaStore.shared.schema.defaults }
+
+    /// Rows the settings banner offers to process again: finished with other image settings than the current
+    /// ones and still undoable, or skipped under other settings (nothing was written, so they just run again).
+    /// Empty during a run, and after the banner was dismissed until the settings change.
     var redoOffer: [UUID] {
         guard !isRunning, items.contains(where: { $0.madeWith != nil }) else { return [] }
-        let now = effectiveOptions
+        let now = effectiveOptions, defaults = schemaDefaults
         guard now != offerDismissedAt else { return [] }
         let live = Set(undoStore.entries.map(\.id))
         return items.filter { r in
-            guard let m = r.madeWith, m != now, !r.restored, let plan = againPlan(for: r, live: live) else { return false }
+            guard !r.restored, change(for: r, now: now, defaults: defaults) == .reencode, let plan = againPlan(for: r, live: live) else { return false }
             if case .fromOriginal = plan { return true }
             if case .skipped = r.status { return true }
             return false
         }.map(\.id)
+    }
+
+    /// Finished rows whose originals, destination, suffix or dates settings changed, and nothing else that
+    /// matters: the banner offers to apply that to the files (no encoding). Needs the row's undo record.
+    var applyOffer: (ids: [UUID], keys: Set<String>) {
+        guard !isRunning, items.contains(where: { $0.madeWith != nil }) else { return ([], []) }
+        let now = effectiveOptions, defaults = schemaDefaults
+        guard now != offerDismissedAt else { return ([], []) }
+        var ids: [UUID] = [], keys = Set<String>()
+        for r in items where r.status == .done && !r.restored {
+            guard let e = r.undoEntry, undoStore.blocker(e) == nil, case .apply(let k) = change(for: r, now: now, defaults: defaults) else { continue }
+            ids.append(r.id); keys.formUnion(k)
+        }
+        return (ids, keys)
+    }
+
+    /// Applies the changed file-handling settings to these finished rows: moves or renames results, sends
+    /// originals to the Trash, deletes them or puts them back, and sets dates. Nothing is encoded again.
+    func applyFileSettings(_ ids: [UUID], executable: URL = CLI.executable()) async {
+        let now = effectiveOptions, defaults = schemaDefaults
+        var failures: [String] = []
+        for id in ids {
+            guard let n = items.firstIndex(where: { $0.id == id }), let m = items[n].madeWith, let e = items[n].undoEntry,
+                  case .apply(let keys) = change(for: items[n], now: now, defaults: defaults) else { continue }
+            let pick = { (o: Options) in Options(o.values.filter { Self.fileHandlingKeys.contains($0.key) }) }
+            var to = pick(m)
+            for k in keys { to[k] = now[k] ?? defaults[k] }
+            let name = items[n].name
+            do {
+                let updated = try await undoStore.apply(e.id, from: pick(m), to: to, executable: executable)
+                guard let i = items.firstIndex(where: { $0.id == id }) else { continue }
+                items[i].undoEntry = updated
+                items[i].output = updated.undo.output
+                var made = m
+                for k in keys { made[k] = to[k] }
+                items[i].madeWith = made
+            } catch { failures.append("\(name): \(error.localizedDescription)") }
+        }
+        lastError = failures.isEmpty ? nil : "Could not apply the new settings to " + failures.joined(separator: "; ")
+        offerDismissedAt = effectiveOptions
     }
 
     /// Files of the last run that were skipped only because their new format came out larger, while the
