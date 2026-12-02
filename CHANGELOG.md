@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.01.1 — 2026-12-01
+
+- Preview: a single-file preview now uses every core (jobs = 0), so oxipng and imagequant share the whole thread pool instead of running on one worker
+- Batch speed: each file's AVIF and JXL encoders share the CPUs instead of each starting one thread per core (max(1, cores / files running at once), set per file on the worker thread; a lone file or preview still gets every core), so a 16-file batch on a 16-core Ryzen runs AVIF 15% and JXL 11% faster with 18 threads at peak instead of 274; M1 unchanged; AVIF output bytes can differ slightly since libaom depends on its thread count
+- Linux HEIC through the system's libheif tools: the Linux imgcompress reads and writes HEIC by running heif-enc and heif-dec (or heif-convert) from the distribution, with no HEVC code of its own; a HEIC input it cannot handle is skipped with the reason, --format heic without the tools stops once up front, 16-bit PNG/TIFF keep 10-bit precision as on macOS, and HEIC sequences are detected by their ftyp brands; docs gain a HEIC on Linux page with install commands per distribution, and notices, packaging and the build scripts drop the bundled LGPL HEIC feature
+- Your defaults under every preset (Settings → Defaults, imgcompress defaults, shared with the Finder menu); on macOS replaced originals now go to the Trash by default, including a same-name result in place (Put Back restores it), while Linux keeps them; presets show "Your default: …" with Use Default; a file on a volume with no Trash fails and says how to choose instead of being kept or deleted
+- Inspector caption experiment is now three-way: the inspectorDefaultCaptions preference takes off (the default), differs (a caption only on options whose value is not your default, because the preset or this run changed it) or always (every option)
+- Inspector and preset-editor captions: Use Default is now a small push button on its own row under the caption, so the caption wraps at full width like the help text above it instead of beside a floating link; Change in Settings… stays a link in the accent colour (the caption's grey no longer dulls it), after the caption when it fits and on the next line when it does not; rows changed for this run keep the title row's ↺
+- Inspector default hints are on by default as "When different": with the inspectorDefaultCaptions preference unset, options whose value is not your default (set by the preset or changed for this run) say so, with Use Default where the preset sets something else; Settings → Defaults gains "Show default hints in the inspector: Off / When different / Always" so the choice no longer needs defaults write; docs/presets.md describes the inspector hints, with a TODO(screenshots) note for the inspector shot
+
 ## 2026.11.28.2 — 2026-11-28
 
 - Build: no linker warnings for the x86_64 CLI (a nasm wrapper stamps mozjpeg, dav1d and libaom assembly with the macOS deployment target; meson's cross file now lives under target/ so reconfigures keep working); cargo deny no longer warns about license allowances only optional features use; fix a Swift capture warning in the job runner
