@@ -113,7 +113,8 @@ struct ContentView: View {
         return List(store.items, selection: $selection) { item in
             let children = item.isDirectory ? store.items.filter { !$0.isDirectory && $0.path.hasPrefix(item.path + "/") } : []
             JobRow(item: item, showFolder: dupes.contains(item.name),
-                   childCount: children.count, undoneChildren: children.count { $0.restored })
+                   childCount: children.count, undoneChildren: children.count { $0.restored },
+                   onCompare: { comparing = item })
                 .tag(item.id)
                 .draggable(item.revealURL)
         }
@@ -290,7 +291,12 @@ struct JobRow: View {
     var childCount = 0
     /// Of those, how many were put back with Undo.
     var undoneChildren = 0
+    /// Opens Before / After for this row.
+    var onCompare: (() -> Void)? = nil
     @State private var thumb: NSImage?
+
+    /// A finished file whose original can still be shown next to the result.
+    private var canCompare: Bool { item.status == .done && !item.restored && !item.isDirectory && onCompare != nil }
 
     var body: some View {
         HStack {
@@ -305,6 +311,7 @@ struct JobRow: View {
         .accessibilityValue(accessibilityValueText)
         // The combined row hides its buttons from VoiceOver: offer them as actions (VO-Command-Space).
         .accessibilityActions {
+            if canCompare { Button("Before / After") { onCompare?() } }
             if item.status == .done, !item.restored, let entry = item.undoEntry, JobStore.shared.undoStore.blocker(entry) == nil {
                 Button("Undo Compression") { JobStore.shared.undo(item.id) }
             }
@@ -348,16 +355,22 @@ struct JobRow: View {
 
     @ViewBuilder private var trailingButtons: some View {
         if case .running = item.status { ProgressView().controlSize(.small) }
+        // Reveal, Before / After, then Undo last on the right.
+        if item.status == .done {
+            Button { NSWorkspace.shared.activateFileViewerSelecting([item.revealURL]) } label: { Image(systemName: "magnifyingglass.circle") }
+                .buttonStyle(.borderless).help("Reveal in Finder").focusable(false)
+        }
+        if canCompare {
+            Button { onCompare?() } label: { Image(systemName: "square.split.2x1") }
+                .buttonStyle(.borderless).help("Before / After (Space)").focusable(false)
+                .accessibilityLabel("Before / After")
+        }
         if item.status == .done, !item.restored, let entry = item.undoEntry {
             let blocked = JobStore.shared.undoStore.blocker(entry)
             let tip: String = blocked.map { "Can't undo: \($0.lowercased())" } ?? "Undo: put the original back"
             Button { JobStore.shared.undo(item.id) } label: { Image(systemName: "arrow.uturn.backward.circle") }
                 .buttonStyle(.borderless).disabled(blocked != nil).help(tip)
                 .focusable(false)   // never the target of Space or Return: undo only on a deliberate click
-        }
-        if item.status == .done {
-            Button { NSWorkspace.shared.activateFileViewerSelecting([item.revealURL]) } label: { Image(systemName: "magnifyingglass.circle") }
-                .buttonStyle(.borderless).help("Reveal in Finder").focusable(false)
         }
     }
 

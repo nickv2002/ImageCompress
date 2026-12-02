@@ -64,7 +64,11 @@ struct OptionRow: View {
     private var value: JSONValue { edited[spec.key] ?? fallback }
     /// What the row shows when `edited` does not set the key.
     private var fallback: JSONValue { inherited[spec.key] ?? schema.defaultValue(spec.key) ?? .null }
-    private func set(_ v: JSONValue) { edited[spec.key] = v }
+    /// Picking what the row shows untouched is "no change", not a pinned copy of it, so changing an option and back
+    /// leaves nothing to reset. A preset keeps the copy: there, setting your default's value pins it.
+    private func set(_ v: JSONValue) {
+        edited[spec.key] = !isPreset && v == (baseline[spec.key] ?? fallback) ? baseline[spec.key] : v
+    }
     private var isSet: Bool { edited[spec.key] != baseline[spec.key] }
     private var isPreset: Bool { if case .preset = role { true } else { false } }
     private func useDefault() { edited[spec.key] = nil }
@@ -129,7 +133,7 @@ struct OptionRow: View {
                 } else if presetOptions[spec.key] != nil {
                     caption("Preset “\(preset ?? "")” sets this. Your default: \(mine).") {
                         useDefaultButton(hint: "Uses your default for \(spec.title) in this run") {
-                            edited[spec.key] = defaults[spec.key] ?? schema.defaultValue(spec.key)
+                            if let v = defaults[spec.key] ?? schema.defaultValue(spec.key) { set(v) } else { edited[spec.key] = nil }
                         }
                     }
                 } else {
