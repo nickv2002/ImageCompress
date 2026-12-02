@@ -22,6 +22,7 @@
 		35EF81436AC84EDB00728C0F /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBBB65E7EB127F4D2146D6D2 /* EngineTests.swift */; };
 		41D55216EC8AE1624B7D5E87 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFA39EF5515E9C44DAEA4F9 /* JSONValue.swift */; };
 		47ACB15CF6A1E5AAF5D430DE /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFA39EF5515E9C44DAEA4F9 /* JSONValue.swift */; };
+		488AAFE56444B7FE3C6B5420 /* SchemaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97A9386EBE40B41305E925F /* SchemaStore.swift */; };
 		5537290D896B8926F4E08163 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945FD6157BD8BF9048CAED4F /* Presets.swift */; };
 		57B81587284F5F88AF317663 /* JobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C05DAF501E78064FAFA4B9E /* JobStore.swift */; };
 		58C39E45C7C983E6FEFDD9C7 /* ScreenshotDrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03E2048FF3F887F037D9707 /* ScreenshotDrop.swift */; };
@@ -32,6 +33,7 @@
 		712936FE42B1DAA25861392B /* JobEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2F38331664F14F60A0EADA /* JobEvent.swift */; };
 		7366DC36727EAC600AD0E9E3 /* UndoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B0025EDE2F70045D36D14D /* UndoStore.swift */; };
 		78F990E732525503C755198C /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFA39EF5515E9C44DAEA4F9 /* JSONValue.swift */; };
+		7C07897BE9FD4C9FF920F7F0 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5B88F4C2B116134CF0B0F743 /* AppIcon.icon */; };
 		827DED72BF1F632D8031103E /* OptionsForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D655FC4BE2C4FFDE07DD1208 /* OptionsForm.swift */; };
 		82FED42F405BE7F19EC6AEDD /* Preview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71386975EF23347E141A4B4 /* Preview.swift */; };
 		855BC26D24DC8CDD37BFBDA9 /* CLIInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD3C5F72F44984F2D607AD4 /* CLIInstaller.swift */; };
@@ -101,6 +103,7 @@
 		3C05DAF501E78064FAFA4B9E /* JobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobStore.swift; sourceTree = "<group>"; };
 		44CD64AAD4A71F40B9ABA97C /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		4C04B452BA57D062B9F90635 /* FinderMenu.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinderMenu.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B88F4C2B116134CF0B0F743 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		5D11E02DB5D4C72ABC314D99 /* EngineRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRunner.swift; sourceTree = "<group>"; };
 		66F3611155E68C63C32EC640 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		70DF830791AB6283E922D756 /* CompareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompareView.swift; sourceTree = "<group>"; };
@@ -167,6 +170,7 @@
 		94A19411B90622B8A059CFEC /* App */ = {
 			isa = PBXGroup;
 			children = (
+				5B88F4C2B116134CF0B0F743 /* AppIcon.icon */,
 				37FD4CF5F1BC16426E4F8458 /* AppSettings.swift */,
 				66F3611155E68C63C32EC640 /* Assets.xcassets */,
 				BDD3C5F72F44984F2D607AD4 /* CLIInstaller.swift */,
@@ -359,6 +363,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7C07897BE9FD4C9FF920F7F0 /* AppIcon.icon in Resources */,
 				5A91D2F3446E4A1CF0F2356F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -456,6 +461,7 @@
 				C3BF78CA64D3C262D0FED727 /* PresetStore.swift in Sources */,
 				5537290D896B8926F4E08163 /* Presets.swift in Sources */,
 				98C89091FE176B2CDC2FED54 /* Preview.swift in Sources */,
+				488AAFE56444B7FE3C6B5420 /* SchemaStore.swift in Sources */,
 				58C39E45C7C983E6FEFDD9C7 /* ScreenshotDrop.swift in Sources */,
 				C5EE2916D598A9AF0C412F71 /* ScreenshotDropTests.swift in Sources */,
 				AF3B5D6C31403C0E28F7AA43 /* SimpleMode.swift in Sources */,
@@ -552,7 +558,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026.12.01.1;
+				CURRENT_PROJECT_VERSION = 2026.12.01.2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 3D9SMH4RWM;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -572,7 +578,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2026.12.01.1;
+				MARKETING_VERSION = 2026.12.01.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -666,7 +672,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026.12.01.1;
+				CURRENT_PROJECT_VERSION = 2026.12.01.2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 3D9SMH4RWM;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -680,7 +686,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2026.12.01.1;
+				MARKETING_VERSION = 2026.12.01.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

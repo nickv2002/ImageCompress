@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.01.2 — 2026-12-01
+
+- Inspector: changing an option back to its inherited value by hand now counts as no change, so "Custom options" and Reset go away and the row's ↺ hides (Use Default too); a preset still pins a value equal to your default; finished rows gain a Before / After button, with Undo now the rightmost button after Reveal and Before / After
+- Settings banner: changing only Originals, Destination, Suffix or Preserve dates after a run now offers to apply that to the finished files (Delete Originals… with a confirmation, Move to Trash, Put Back, Rename, Move, Set Dates) instead of compressing again; run-only options (Parallel jobs, history, recursive, hidden files, minimum size, if the file exists, keep results) offer nothing; only settings changed since the window's settings were last acknowledged count, so a Finder hand-off's own format no longer turns an Originals change into Compress Again; new hidden imgcompress apply command (compress_core::undo::apply) keeps the undo record correct so Undo still works afterwards
+- Settings bar choice and wording move into JobStore (banner, applyWording, deleteConfirmation) so unit tests cover which bar shows (larger conversions, then Compress Again, then apply file settings) and what each says and does; docs/BUILDING.md gains a Tests section with a someday note for a single UI smoke test
+- App icon is now a layered Liquid Glass icon (macos/App/AppIcon.icon: gradient background with the arrows and bar as glass layers, light, dark, tinted and clear appearances); macOS 15 gets a flat icon Xcode generates from it, so the old AppIcon.appiconset is removed
+
 ## 2026.12.01.1 — 2026-12-01
 
 - Preview: a single-file preview now uses every core (jobs = 0), so oxipng and imagequant share the whole thread pool instead of running on one worker
