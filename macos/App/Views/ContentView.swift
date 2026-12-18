@@ -16,6 +16,8 @@ struct ContentView: View {
     @State private var dropTargeted = false
     /// Keeps the first-launch focus on the file area, not on the first text field in the inspector (which scrolled to it).
     @FocusState private var mainFocused: Bool
+    /// The Advanced rows are built one beat after the window, so a launch with them open is not held up by ~100 rows.
+    @State private var advancedReady = false
     @State private var comparing: JobItem?
     /// Rows waiting on the confirmation before their originals are deleted.
     @State private var confirmingApply: [UUID] = []
@@ -50,6 +52,7 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Saves the current preset together with your changes.") }
         .task { await schemaStore.load() }
+        .task { await Task.yield(); advancedReady = true }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in presets.reload(); AppSettings.shared.reloadBase() }
     }
 
@@ -105,12 +108,12 @@ struct ContentView: View {
             }
             Section {
                 DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
-                    ForEach(OptionCatalog.advancedPanels) { panel in
+                    if showAdvanced && advancedReady { ForEach(OptionCatalog.advancedPanels) { panel in
                         if panel.specs.contains(where: { schemaStore.schema.has($0.key) }) {
                             Text(panel.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
                             OptionsForm(schema: schemaStore.schema, specs: panel.specs, inherited: lower, edited: $store.overrides, baseline: store.restingOverrides, role: inspectorRole)
                         }
-                    }
+                    } }
                 }
             } footer: {
                 Text("Defaults are tuned for most images. You rarely need to open this.")
