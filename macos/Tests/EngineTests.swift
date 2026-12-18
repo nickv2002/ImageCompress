@@ -370,6 +370,15 @@ struct EngineIntegrationTests {
 
     /// Every preset the engine exports must decode (when the engine has `presets export`).
     @Test func decodesEnginePresetsExport() async throws {
+    /// The schema bundled into the app is the one the embedded CLI prints.
+    @Test func bundledSchemaMatchesCLI() async throws {
+        guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { return }
+        let r = await CLI.exec(["options", "schema"], executable: cliBinary)
+        let live = try #require(OptionsSchema.parse(r.stdout))
+        guard let url = Bundle.allBundles.compactMap({ $0.url(forResource: "options-schema", withExtension: "json") }).first else { return }
+        #expect(OptionsSchema.parse(try Data(contentsOf: url)) == live)
+    }
+
         guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { return }
         // Isolated from the real App Group Presets folder.
         let empty = try tempDir().path

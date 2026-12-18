@@ -26,6 +26,8 @@ fi
 
 cp -f "$CLI" "$DEST/imgcompress"
 "${SIGN[@]}" "$DEST/imgcompress"
+# The Options schema of this exact CLI, so the app has it on its first frame instead of asking at launch.
+"$DEST/imgcompress" options schema > "$RES/options-schema.json"
 if [ -n "${GIF:-}" ] && [ -x "$GIF" ]; then
   cp -f "$GIF" "$HELPERS/gifsicle"
   "${SIGN[@]}" "$HELPERS/gifsicle"

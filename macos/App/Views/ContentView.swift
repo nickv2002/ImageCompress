@@ -7,10 +7,15 @@ struct ContentView: View {
     @State private var schemaStore = SchemaStore.shared
     @State private var selection = Set<UUID>()
     @AppStorage("showInspector") private var showInspector = false
+    /// What the inspector actually shows. Seeded from the saved choice so a relaunch opens it at once, with no slide;
+    /// later changes to `showInspector` (button, menu, ⌥⌘I) animate.
+    @State private var inspectorShown = UserDefaults.standard.bool(forKey: "showInspector")
     @AppStorage("showAdvancedOptions") private var showAdvanced = false
     /// "Your default" captions in the inspector, like the preset editor's (Settings → Defaults; differs unless set to off or always).
     @AppStorage(InspectorCaptions.key) private var inspectorCaptions = InspectorCaptions.standard
     @State private var dropTargeted = false
+    /// Keeps the first-launch focus on the file area, not on the first text field in the inspector (which scrolled to it).
+    @FocusState private var mainFocused: Bool
     @State private var comparing: JobItem?
     /// Rows waiting on the confirmation before their originals are deleted.
     @State private var confirmingApply: [UUID] = []
@@ -25,10 +30,14 @@ struct ContentView: View {
             footer
         }
         .frame(minWidth: 800, minHeight: 380)
+        .focusable().focused($mainFocused).focusEffectDisabled()
+        .defaultFocus($mainFocused, true)
         .overlay { FileDropTarget(isTargeted: $dropTargeted) { urls in withAnimation(.snappy) { store.ingest(urls) } } }
         .animation(.snappy, value: dropTargeted)
         .toolbar(id: "main") { toolbarItems }
-        .inspector(isPresented: $showInspector) { inspector.inspectorColumnWidth(min: 300, ideal: 380, max: 520) }
+        .inspector(isPresented: $inspectorShown) { inspector.inspectorColumnWidth(min: 300, ideal: 380, max: 520) }
+        .onChange(of: showInspector) { _, on in if on != inspectorShown { withAnimation(.snappy) { inspectorShown = on } } }
+        .onChange(of: inspectorShown) { _, on in showInspector = on }
         .sheet(isPresented: $store.showUndoHistory) { UndoHistoryView(undo: store.undoStore) }
         .sheet(item: $comparing) { item in CompareView(item: item, options: store.effectiveOptions) }
         .alert("Save as Preset", isPresented: $savingPreset) {
