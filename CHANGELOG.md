@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.18.1 — 2026-12-18
+
+- Options pane: no launch animation or late fill-in; options schema is bundled at build time (options-schema.json) instead of read from the CLI at launch; launch focus stays off the inspector's Suffix field
+- Options pane: Advanced rows are built one beat after the window, so a launch with Advanced open is about 0.6 s quicker; nothing is built for a collapsed Advanced
+- Presets: each preset appears in the toolbar's Format and Quality controls or its Presets menu (Settings → Presets shows where, with a Show In section replacing the star); Format menu gains Choose Which Appear…
+
 ## 2026.12.01.2 — 2026-12-01
 
 - Inspector: changing an option back to its inherited value by hand now counts as no change, so "Custom options" and Reset go away and the row's ↺ hides (Use Default too); a preset still pins a value equal to your default; finished rows gain a Before / After button, with Undo now the rightmost button after Reveal and Before / After

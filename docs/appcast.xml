@@ -91,5 +91,17 @@
         length="31008050"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.18.1</title>
+      <sparkle:version>2026.12.18.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 18 Dec 2026 19:11:51 +0000</pubDate>
+      <description><![CDATA[<p>Options pane opens faster with no launch animation or late fill-in, and Advanced rows load after the window for a quicker start. Presets now appear in the toolbar's Format and Quality controls or the Presets menu, and the Format menu lets you choose which ones show.</p><ul><li>Options pane: no launch animation or late fill-in; options schema is bundled at build time (options-schema.json) instead of read from the CLI at launch; launch focus stays off the inspector's Suffix field</li><li>Options pane: Advanced rows are built one beat after the window, so a launch with Advanced open is about 0.6 s quicker; nothing is built for a collapsed Advanced</li><li>Presets: each preset appears in the toolbar's Format and Quality controls or its Presets menu (Settings → Presets shows where, with a Show In section replacing the star); Format menu gains Choose Which Appear…</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/ImageCompress/releases/download/v2026.12.18.1/ImageCompress-2026.12.18.1.zip"
+        sparkle:edSignature="cg//IrYtSiVm6Jgccx2tKdtbTQfl8Fyr6NAoGVhznLlIo/n+jii0k6NirEcCdXQWA//HQB4c9pEZkAc+251OCw=="
+        length="31038214"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
