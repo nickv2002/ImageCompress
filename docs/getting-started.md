@@ -70,9 +70,9 @@ and make your own presets.
 ## Turn on the Finder menu
 {: .mac}
 
-{% include shot.html src="finder-menu" light_only=true w=980 h=710 alt="Finder context menu with an ImageCompress submenu listing presets" caption="Right-click a selection in Finder and choose a preset from the ImageCompress submenu." %}
+{% include shot.html src="finder-menu" w=915 h=660 alt="Finder context menu with an ImageCompress submenu listing presets" caption="Right-click a selection in Finder and choose a preset from the ImageCompress submenu." %}
 
-{% include shot.html src="settings-finder" light_only=true w=820 h=592 alt="Settings, Finder pane: extension status Enabled, menu title and what choosing a preset does" caption="Settings → Finder shows whether the extension is on and what a preset in the menu does." %}
+{% include shot.html src="settings-finder" w=820 h=592 alt="Settings, Finder pane: extension status Enabled, menu title and what choosing a preset does" caption="Settings → Finder shows whether the extension is on and what a preset in the menu does." %}
 
 The Finder menu is a Finder extension. macOS keeps it off until you turn it on.
 
