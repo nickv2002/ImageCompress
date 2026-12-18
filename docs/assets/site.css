@@ -217,12 +217,12 @@ button.view { display: none; font-size: 12px; padding: 2px 8px; margin-left: 4px
 .gallery .shot-fig figcaption { text-align: center; }
 
 /* format comparison: size-against-quality chart */
-.chart { --s-jpeg: #2a78d6; --s-webp: #eb6834; --s-avif: #1baf7a; --s-jxl: #c98500; --s-heic: #e87ba4; --s-png: #008300; --grid: #ececf0;
+.chart { --s-jpeg: #2a78d6; --s-mozjpeg: #8a55d8; --s-webp: #eb6834; --s-avif: #1baf7a; --s-jxl: #c98500; --s-heic: #e87ba4; --s-png: #008300; --grid: #ececf0;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0 16px; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .chart { --s-jpeg: #3987e5; --s-webp: #d95926; --s-avif: #199e70; --s-jxl: #c98500; --s-heic: #d55181; --s-png: #0ca30c; --grid: #2a2a2f; }
+  :root:not([data-theme="light"]) .chart { --s-jpeg: #3987e5; --s-mozjpeg: #a37be6; --s-webp: #d95926; --s-avif: #199e70; --s-jxl: #c98500; --s-heic: #d55181; --s-png: #0ca30c; --grid: #2a2a2f; }
 }
-:root[data-theme="dark"] .chart { --s-jpeg: #3987e5; --s-webp: #d95926; --s-avif: #199e70; --s-jxl: #c98500; --s-heic: #d55181; --s-png: #0ca30c; --grid: #2a2a2f; }
+:root[data-theme="dark"] .chart { --s-jpeg: #3987e5; --s-mozjpeg: #a37be6; --s-webp: #d95926; --s-avif: #199e70; --s-jxl: #c98500; --s-heic: #d55181; --s-png: #0ca30c; --grid: #2a2a2f; }
 .chart-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .seg, .legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg button, .legend button { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
@@ -244,7 +244,7 @@ button.view { display: none; font-size: 12px; padding: 2px 8px; margin-left: 4px
 .chart .mark { stroke: var(--surface); stroke-width: 2; paint-order: stroke; }
 .chart .pt { cursor: pointer; outline: none; }
 .chart .pt.hot .mark { transform: scale(1.45); }
-.fmt-jpeg { --c: var(--s-jpeg); } .fmt-webp { --c: var(--s-webp); } .fmt-avif { --c: var(--s-avif); }
+.fmt-jpeg { --c: var(--s-jpeg); } .fmt-mozjpeg { --c: var(--s-mozjpeg); } .fmt-webp { --c: var(--s-webp); } .fmt-avif { --c: var(--s-avif); }
 .fmt-jxl { --c: var(--s-jxl); } .fmt-heic { --c: var(--s-heic); } .fmt-png { --c: var(--s-png); }
 .chart .series .line { stroke: var(--c); }
 .chart .series .mark, .legend .mark { fill: var(--c); }

@@ -141,10 +141,10 @@ Each point is one result for the photo you pick: further right looks closer to t
 </div>
 {% endfor %}
 
-<p>A dash means there is no such result: JPEG, AVIF and HEIC have no lossless mode for new pictures in ImageCompress, and PNG is always lossless.</p>
+<p>A dash means there is no such result: JPEG (either encoder), AVIF and HEIC have no lossless mode for new pictures in ImageCompress, and PNG is always lossless.</p>
 </details>
 
-The cuts and results were made with `scripts/docs_format_demo.sh` in the [source repository]({{ site.repo }}), using imgcompress {{ demo.version }}. All JPEG results use the default encoder, [jpegli]({{ site.baseurl }}/formats/#jpeg-encoders); mozjpeg made Visually lossless JPEGs 4–13% larger on these images. "Lossless" keeps every pixel exactly, so it scores 100; PNG, WebP and JPEG XL can do it. The whole photos start as JPEGs, and lossless JPEG XL repacks the JPEG itself, so the original file can be rebuilt bit for bit. "Visually lossless" and "Smaller" pick the quality for each image by searching for a score of 88 and 70. "Quality 50" and "Quality 25" are fixed settings, there to show where each format starts to break down. Photo credits are on the [Acknowledgements]({{ site.baseurl }}/acknowledgements/#sample-photos) page.
+The cuts and results were made with `scripts/docs_format_demo.sh` in the [source repository]({{ site.repo }}), using imgcompress {{ demo.version }}. JPEG is shown twice: made with the default encoder, [jpegli]({{ site.baseurl }}/formats/#jpeg-encoders), and with MozJPEG. At the same quality score MozJPEG made Visually lossless files 6–15% larger on these images; at a fixed Quality 50 or 25 its files are smaller, but they also score lower, so compare the two at equal scores, not equal settings. "Lossless" keeps every pixel exactly, so it scores 100; PNG, WebP and JPEG XL can do it. The whole photos start as JPEGs, and lossless JPEG XL repacks the JPEG itself, so the original file can be rebuilt bit for bit. "Visually lossless" and "Smaller" pick the quality for each image by searching for a score of 88 and 70. "Quality 50" and "Quality 25" are fixed settings, there to show where each format starts to break down. Photo credits are on the [Acknowledgements]({{ site.baseurl }}/acknowledgements/#sample-photos) page.
 
 <script>
 (function () {
@@ -309,6 +309,7 @@ The cuts and results were made with `scripts/docs_format_demo.sh` in the [source
   var NS = "http://www.w3.org/2000/svg";
   var shapes = {  // each format has its own marker, so colour is never the only key
     jpeg: "M0,-5A5,5 0 1,1 0,5A5,5 0 1,1 0,-5Z",
+    mozjpeg: "M0,-5.8L5.5,-1.8L3.4,4.7H-3.4L-5.5,-1.8Z",
     webp: "M-4.5,-4.5H4.5V4.5H-4.5Z",
     avif: "M0,-5.8L5.4,4H-5.4Z",
     jxl: "M0,-6L6,0L0,6L-6,0Z",

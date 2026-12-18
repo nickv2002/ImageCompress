@@ -108,13 +108,15 @@ failed=()
 # encode <input> <outfile-without-ext> <format> <level>  ->  writes the file, prints its path (or nothing on failure)
 encode() {
   local input=$1 format=$2 level=$3 dest=$4
-  local opts=() ext=$format
+  local opts=() ext=$format cli=$format
+  # "mozjpeg" is JPEG made with the other encoder, so the page can chart it beside the default (jpegli).
+  [[ $format == mozjpeg ]] && { cli=jpeg; ext=jpg; opts=(--jpeg-encoder mozjpeg); }
   case $level in
-    vl) opts=(--target-quality 88 --target-tolerance 0 --max-encodes 16) ;;
-    smaller) opts=(--target-quality 70 --target-tolerance 0 --max-encodes 16) ;;
-    q50) opts=(--quality 50) ;;
-    q25) opts=(--quality 25) ;;
-    lossless) opts=(--quality lossless) ;;
+    vl) opts+=(--target-quality 88 --target-tolerance 0 --max-encodes 16) ;;
+    smaller) opts+=(--target-quality 70 --target-tolerance 0 --max-encodes 16) ;;
+    q50) opts+=(--quality 50) ;;
+    q25) opts+=(--quality 25) ;;
+    lossless) opts+=(--quality lossless) ;;
   esac
   [[ $format == jpeg ]] && ext=jpg
   # HEIC has no built-in quality search: bisect the quality on the crop for the target, reuse that quality for the whole photo.
@@ -131,10 +133,10 @@ encode() {
       done
       printf -v "$qvar" %s "$lo"
     fi
-    opts=(--quality "${!qvar}")
+    opts+=(--quality "${!qvar}")
   fi
   rm -rf "$work/enc"; mkdir -p "$work/enc"
-  "$bin" run --format "$format" "${opts[@]}" --destination "$work/enc" --originals keep --overwrite replace --replace-if always --json "$input" > "$work/enc.log" 2>&1 || true
+  "$bin" run --format "$cli" "${opts[@]}" --destination "$work/enc" --originals keep --overwrite replace --replace-if always --json "$input" > "$work/enc.log" 2>&1 || true
   local f
   f=$(ls "$work/enc"/*."$ext" 2>/dev/null | head -1 || true)
   [[ -n "$f" ]] || return 1
@@ -184,7 +186,7 @@ process() {  # process <id> <title> <credit> <full-image> <crop-source> <formats
 }
 
 lossy=()
-for f in jpeg webp avif jxl heic; do for l in vl smaller q50 q25; do lossy+=("$f:$l"); done; done
+for f in jpeg mozjpeg webp avif jxl heic; do for l in vl smaller q50 q25; do lossy+=("$f:$l"); done; done
 lossless=(png:lossless webp:lossless jxl:lossless)
 
 # Photos
@@ -216,9 +218,10 @@ def kb(n):
     v = n / 1000
     return round(v, 1) if v < 10 else round(v)
 
-names = {"jpeg": "JPEG", "webp": "WebP", "avif": "AVIF", "jxl": "JPEG XL", "heic": "HEIC", "png": "PNG"}
+names = {"jpeg": "JPEG (jpegli)", "mozjpeg": "JPEG (MozJPEG)", "webp": "WebP", "avif": "AVIF", "jxl": "JPEG XL", "heic": "HEIC", "png": "PNG"}
 formats = [
-    ("jpeg", "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli.", "Everywhere."),
+    ("jpeg", "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli, ImageCompress's default JPEG encoder.", "Everywhere."),
+    ("mozjpeg", "The same JPEG format made with the MozJPEG encoder, the choice in Settings → JPEG for the smallest files at a fixed quality number.", "Everywhere."),
     ("webp", "Smaller files than JPEG for photos and graphics, with transparency and animation.", "All current browsers."),
     ("avif", "Small files at good quality, especially for photos at low and medium quality.", "All current browsers."),
     ("jxl", "High quality at small sizes, and lossless recompression of existing JPEGs.", 'Chrome 155+, Firefox 158+, Opera and Safari (still pictures only: no animation or progressive loading); not Edge yet. <a href="https://caniuse.com/jpegxl">Current support</a>.'),
@@ -226,7 +229,7 @@ formats = [
     ("png", "Screenshots, logos and anything that must stay pixel-exact, with transparency.", "Everywhere."),
 ]
 # How each format fails at Quality 25 (written from the portrait strip on the page; check after changing encoders).
-breaks = {"jpeg": "Square 8×8 blocks and flat patches of colour.", "webp": "Fine detail smears into streaks and soft blocks.", "avif": "Texture is smoothed away into soft blobs, but the file is tiny.", "jxl": "Softer, with faint block edges; keeps more texture than AVIF.", "heic": "Keeps the most texture here, for the largest file.", "png": "Lossless: nothing breaks, but the file is far larger."}
+breaks = {"jpeg": "Square 8×8 blocks and flat patches of colour.", "mozjpeg": "Square 8×8 blocks and flat patches of colour, a little blockier than jpegli.", "webp": "Fine detail smears into streaks and soft blocks.", "avif": "Texture is smoothed away into soft blobs, but the file is tiny.", "jxl": "Softer, with faint block edges; keeps more texture than AVIF.", "heic": "Keeps the most texture here, for the largest file.", "png": "Lossless: nothing breaks, but the file is far larger."}
 levels = [("lossless", "Lossless"), ("vl", "Visually lossless"), ("smaller", "Smaller"), ("q50", "Quality 50"), ("q25", "Quality 25")]
 
 results = {}
