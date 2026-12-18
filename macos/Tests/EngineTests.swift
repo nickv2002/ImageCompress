@@ -291,15 +291,16 @@ struct PresetTests {
         let dup = try #require(store.duplicate("Preserve · Smaller"))
         #expect(dup.stableID == "preserve-smaller-copy")   // its own file, not the original's
         #expect(dup.name == "Preserve · Smaller Copy" && store.index(of: dup.name) == (store.index(of: "Preserve · Smaller") ?? 0) + 1)
-        #expect(store.axes(for: dup).favorite == false && store.axes(for: dup).quality == "smaller")   // a copy is not in the toolbar
+        #expect(store.axes(for: dup).favorite == false && store.axes(for: dup).quality == "smaller")   // a copy is not in the toolbar…
+        #expect(store.plainPresets.map(\.name) == [dup.name])   // …so it is in the Presets menu
         let added = store.add(name: "Mine")
         #expect(store.add(name: "Mine").name == "Mine 2")
-        #expect(store.plainPresets.map(\.name) == ["Mine", "Mine 2"])
+        #expect(store.plainPresets.map(\.name) == [dup.name, "Mine", "Mine 2"])
         store.move(from: IndexSet(integer: store.index(of: "Mine")!), to: 0)
         #expect(store.presets[0].name == "Mine")
         // tags and favorites: stored in the preset, survive a rename
         store.setAxes(PresetAxes(format: "webp", quality: "web", favorite: true), for: added)
-        #expect(store.axisSet.items.count == 22 && store.plainPresets.map(\.name) == ["Mine 2"])
+        #expect(store.axisSet.items.count == 22 && store.plainPresets.map(\.name) == [dup.name, "Mine 2"])
         _ = store.rename("Mine", to: "Web")
         #expect(store.preset(named: "Web")?.stableID == "web")   // the file follows a name it was made from
         _ = store.rename("Preserve · Lossless", to: "Plain")
@@ -308,6 +309,7 @@ struct PresetTests {
         var star = store.axes(for: store.preset(named: "AVIF · Smaller")!); star.favorite = false
         store.setAxes(star, for: store.preset(named: "AVIF · Smaller")!)
         #expect(store.axisSet.items.count == 21 && store.axisSet.qualities.contains("smaller"))
+        #expect(store.plainPresets.contains { $0.name == "AVIF · Smaller" })   // turned off in the controls: in the Presets menu, not hidden
         store.delete("Mine 2")
         store.flush()
         let files = Set(PresetFolder.files(in: dir).map(\.lastPathComponent))
@@ -368,8 +370,6 @@ struct EngineIntegrationTests {
         }
     }
 
-    /// Every preset the engine exports must decode (when the engine has `presets export`).
-    @Test func decodesEnginePresetsExport() async throws {
     /// The schema bundled into the app is the one the embedded CLI prints.
     @Test func bundledSchemaMatchesCLI() async throws {
         guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { return }
@@ -379,6 +379,8 @@ struct EngineIntegrationTests {
         #expect(OptionsSchema.parse(try Data(contentsOf: url)) == live)
     }
 
+    /// Every preset the engine exports must decode (when the engine has `presets export`).
+    @Test func decodesEnginePresetsExport() async throws {
         guard FileManager.default.isExecutableFile(atPath: cliBinary.path) else { return }
         // Isolated from the real App Group Presets folder.
         let empty = try tempDir().path

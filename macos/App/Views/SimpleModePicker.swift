@@ -39,14 +39,23 @@ import SwiftUI
 
 struct FormatMenu: View {
     let goal: GoalModel
+    @Environment(\.openSettings) private var openSettings
+    /// The last item opens Settings → Presets instead of choosing a format.
+    private static let manageTag = "\u{1}manage"
+
     var body: some View {
         let formats = goal.axisSet.formats
-        Picker("Format", selection: goal.format) {
+        let selection = Binding<String?>(get: { goal.format.wrappedValue }, set: {
+            if $0 == Self.manageTag { SettingsRouter.shared.pane = .presets; openSettings() } else { goal.format.wrappedValue = $0 }
+        })
+        Picker("Format", selection: selection) {
             ForEach(Array(formats.enumerated()), id: \.element) { i, f in
                 if i > 0, AxisTags.formatGroup(f) != AxisTags.formatGroup(formats[i - 1]) { Divider() }
                 Text(AxisTags.formatTitle(f)).tag(Optional(f))
             }
             if goal.format.wrappedValue == nil { Divider(); Text("Custom").tag(Optional<String>.none) }
+            Divider()
+            Text("Choose Which Appear…").tag(Optional(Self.manageTag))
         }
         .pickerStyle(.menu)
         .accessibilityLabel("Output format")

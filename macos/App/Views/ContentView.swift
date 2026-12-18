@@ -70,7 +70,10 @@ struct ContentView: View {
                 ForEach(presets.plainPresets) { p in
                     Toggle(p.name, isOn: Binding(get: { store.isActive(p) }, set: { _ in store.choosePreset(p.name) }))
                 }
-                if !presets.plainPresets.isEmpty { Divider() }
+                if presets.plainPresets.isEmpty {
+                    Text("Format and quality presets are in the Format and Quality controls.")
+                }
+                Divider()
                 Button("Save Current Settings as Preset…") { newPresetName = ""; savingPreset = true }
                 Button("Manage Presets…") { SettingsRouter.shared.pane = .presets; openSettings() }
             }

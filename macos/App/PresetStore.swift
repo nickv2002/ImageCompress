@@ -52,8 +52,11 @@ final class PresetStore {
             return AxisPreset(preset: p, format: f, quality: q)
         })
     }
-    /// Presets that do not map onto the two axes (no tags): the Presets menu and the Process menu list these.
-    var plainPresets: [Preset] { presets.filter { !axes(for: $0).isTagged } }
+    /// Every preset not in the Format and Quality controls (untagged, or turned off there): the Presets menu and the
+    /// Process menu list these, so each preset appears in one of the two places.
+    var plainPresets: [Preset] { presets.filter { !inFormatControls($0) } }
+    /// Is this preset one of the Format and Quality controls' choices?
+    func inFormatControls(_ p: Preset) -> Bool { let a = axes(for: p); return a.favorite && a.isTagged }
     /// Distinct tags in use, for the Settings pickers.
     var customFormatTags: [String] { Array(Set(presets.compactMap { axes(for: $0).format }.filter { !AxisTags.knownFormats.contains($0) })).sorted() }
     var customQualityTags: [String] { Array(Set(presets.compactMap { axes(for: $0).quality }.filter { !AxisTags.knownQualities.contains($0) })).sorted() }

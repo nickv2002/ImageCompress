@@ -161,7 +161,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Default preset", selection: $settings.defaultPreset) {
+                Picker("Start with", selection: $settings.defaultPreset) {
                     Text("None (Format and Quality)").tag("")
                     ForEach(store.plainPresets) { Text($0.name).tag($0.name) }
                     if !settings.defaultPreset.isEmpty, store.preset(named: settings.defaultPreset) == nil {
@@ -169,7 +169,7 @@ struct GeneralSettings: View {
                     }
                 }
             } header: { Text("Starting point") } footer: {
-                Text("What the window starts with. None means just the toolbar's Format and Quality. Your own presets (without format and quality tags) can be chosen here.")
+                Text("What the window starts with. None means just the toolbar's Format and Quality. Presets from the toolbar's Presets menu can be chosen here.")
             }
             Section {
                 Toggle("Start compressing as soon as files are added", isOn: $settings.autoProcess)
@@ -212,7 +212,7 @@ struct PresetsSettings: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Label("Presets build on your defaults (Settings → Defaults) and store only the options they set. Favorites (the star) with a format and quality fill the toolbar's Format and Quality controls; “Show in Finder menu” adds a preset to the Finder menu.", systemImage: "info.circle")
+            Label("Presets build on your defaults (Settings → Defaults) and store only the options they change. Each preset is a choice in the toolbar's Format and Quality controls or an item in its Presets menu, and can also be in the Finder menu. The icons show where.", systemImage: "info.circle")
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(10)
             Divider()
         HSplitView {
@@ -221,12 +221,6 @@ struct PresetsSettings: View {
                     ForEach(store.presets) { p in
                         let a = store.axes(for: p)
                         HStack {
-                            Button { var n = a; n.favorite.toggle(); store.setAxes(n, for: p) } label: {
-                                Image(systemName: a.favorite ? "star.fill" : "star").foregroundStyle(a.favorite ? Color.yellow : .secondary)
-                            }
-                            .buttonStyle(.borderless)
-                            .help(a.favorite ? "Favorite: shown in the toolbar's Format and Quality controls" : "Add to the toolbar's Format and Quality controls")
-                            .accessibilityLabel(a.favorite ? "Unfavorite \(p.name)" : "Favorite \(p.name)")
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(p.name)
                                 if let f = a.format, let q = a.quality { Text("\(AxisTags.formatShort(f)), \(AxisTags.qualityTitle(q))").font(.caption2).foregroundStyle(.secondary) }
@@ -235,6 +229,7 @@ struct PresetsSettings: View {
                             if p.originalsMode(over: AppSettings.shared.base) == "delete" {
                                 Image(systemName: "trash.slash").foregroundStyle(.secondary).help("Deletes originals for good").accessibilityLabel("Deletes originals")
                             }
+                            PresetPlaces(inFormatControls: store.inFormatControls(p), inFinder: p.showInFinder)
                         }.tag(p.name)
                     }
                     .onMove { store.move(from: $0, to: $1) }
@@ -252,10 +247,10 @@ struct PresetsSettings: View {
                             .disabled(selection.flatMap { store.preset(named: $0) }.flatMap(store.fileURL(for:)) == nil)
                         Button("Open Presets Folder") { openFolder() }
                         Divider()
-                        Button("Restore Default Presets…") { confirmRestore = true }
+                        Button("Restore Built-in Presets…") { confirmRestore = true }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help("Preset files, and restoring the defaults")
+                    .help("Preset files, and restoring the built-in presets")
                 }
                 .buttonStyle(.borderless).padding(8)
             }
@@ -275,7 +270,7 @@ struct PresetsSettings: View {
         }
         }
         .onAppear { store.reload(); if selection == nil { selection = store.presets.first?.name } }
-        .alert("Restore the default presets?", isPresented: $confirmRestore) {
+        .alert("Restore the built-in presets?", isPresented: $confirmRestore) {
             Button("Restore", role: .destructive) { store.restoreDefaults(); selection = store.presets.first?.name }
             Button("Cancel", role: .cancel) {}
         } message: { Text("This deletes every file in the Presets folder, including your own presets, and puts back the 21 built-in Format and Quality presets.") }
@@ -340,21 +335,24 @@ struct PresetDetail: View {
         Form {
             Section {
                 TextField("Name", text: $name).onSubmit { onRename(name) }
-                Toggle("Show in Finder menu", isOn: Binding(get: { preset.showInFinder }, set: { preset.showInFinder = $0; onChange() }))
                 if preset.originalsMode(over: settings.base) == "delete" {
                     Label("This preset deletes originals for good once a result replaces them.", systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 }
             }
             Section {
-                Toggle("Favorite", isOn: $axes.favorite)
+                Toggle("Format and Quality controls", isOn: Binding(get: { axes.favorite && axes.isTagged }, set: { axes.favorite = $0 }))
+                    .disabled(!axes.isTagged)
                 TagPicker(title: "Format", tag: $axes.format, known: AxisTags.knownFormats, custom: customFormats, label: AxisTags.formatTitle)
                 TagPicker(title: "Quality", tag: $axes.quality, known: AxisTags.knownQualities, custom: customQualities, label: AxisTags.qualityTitle)
-                if axes.favorite && !axes.isTagged {
-                    Text("Choose both a format and a quality for this preset to appear in the toolbar.").font(.caption).foregroundStyle(.orange)
+                if !axes.isTagged {
+                    Text("Choose a format and a quality to make this preset a choice in the Format and Quality controls.").font(.caption).foregroundStyle(.secondary)
                 }
-            } header: { Text("Toolbar") } footer: {
-                Text("Favorite presets with a format and quality fill the toolbar's Format and Quality controls. Presets without tags are listed under Presets and in the Process menu instead.")
+                Toggle("Finder menu", isOn: Binding(get: { preset.showInFinder }, set: { preset.showInFinder = $0; onChange() }))
+            } header: { Text("Show In") } footer: {
+                Text(axes.favorite && axes.isTagged
+                     ? "Picking \(AxisTags.formatTitle(axes.format ?? "")) and \(AxisTags.qualityTitle(axes.quality ?? "")) in the toolbar runs this preset."
+                     : "Listed in the toolbar's Presets menu and in the Process menu.")
             }
             let edited = Binding(get: { preset.options }, set: { preset.options = $0; onChange() })
             Section {
@@ -516,5 +514,26 @@ struct FinderSettingsView: View {
         let s = await FinderExtension.status()
         enabled = s.enabled
         others = s.otherCopies
+    }
+}
+
+/// Where a preset appears, as small icons at the end of its row in Settings → Presets. Every preset is in the
+/// Format and Quality controls or in the Presets menu; the Finder menu is extra.
+struct PresetPlaces: View {
+    let inFormatControls: Bool
+    let inFinder: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if inFormatControls {
+                Image(systemName: "menubar.rectangle").help("A choice in the toolbar's Format and Quality controls")
+            } else {
+                Image(systemName: "bookmark").help("In the toolbar's Presets menu")
+            }
+            Image(systemName: "folder").opacity(inFinder ? 1 : 0).help(inFinder ? "In the Finder menu" : "")
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([inFormatControls ? "In Format and Quality" : "In the Presets menu", inFinder ? "in the Finder menu" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 }

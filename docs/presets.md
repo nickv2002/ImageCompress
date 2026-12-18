@@ -1,6 +1,6 @@
 ---
 title: Presets
-description: The 21 built-in presets, how favorites and the Finder menu use them, and how to edit, share and script preset files.
+description: The 21 built-in presets, where presets appear (toolbar, Presets menu, Finder menu), and how to edit, share and script preset files.
 permalink: /presets/
 ---
 
@@ -12,8 +12,8 @@ permalink: /presets/
 
 ## Built-in presets
 
-{% comment %}TODO(screenshots): retake settings-presets in the screenshot pass: the preset editor now shows "Your default: ... Change in Settings…" / "This preset sets this ... Use Default" under each option.{% endcomment %}
-{% include shot.html src="settings-presets" w=820 h=592 alt="Settings, Presets pane: a list of presets with stars, and the selected preset's options" caption="Settings → Presets. Starred presets fill the toolbar; each one can be shown in the Finder menu." %}
+{% comment %}TODO(screenshots): retake settings-presets in the screenshot pass: the list now shows where each preset appears (toolbar, Presets menu and Finder icons) instead of stars, the editor has a "Show In" section, and each option says "Your default: ... Change in Settings…" / "This preset sets this ... Use Default".{% endcomment %}
+{% include shot.html src="settings-presets" w=820 h=592 alt="Settings, Presets pane: a list of presets with icons for where each appears, and the selected preset's options" caption="Settings → Presets. The icons on each row show where it appears; Show In changes that." %}
 
 There are 21 built-in presets: every output format (Preserve, JPEG XL, AVIF, HEIC, WebP, JPEG, PNG) at every
 quality (Lossless, Visually lossless, Smaller). Their names look like "JPEG XL · Smaller" and their ids like
@@ -30,11 +30,19 @@ written in place, and the original it replaces:
 
 To change this for every preset at once, change your default. To change it for one preset, set it in that preset.
 
-## Favorites and the toolbar
+## Where presets appear
 {: .mac}
 
-The Format and Quality controls in the toolbar run these presets. A preset with a format and quality that is marked
-as a favorite (the star in Settings → Presets) fills those controls.
+Every preset appears in one of two places in the main window, and can also be in the Finder menu:
+
+| Where | Which presets | Change it in Settings → Presets → Show In |
+|---|---|---|
+| The toolbar's **Format** and **Quality** controls | Presets with a format and a quality, with **Format and Quality controls** on. All 21 built-ins start here. | **Format and Quality controls** |
+| The toolbar's **Presets** menu and the **Process** menu (⌃⌘1–9) | Every other preset: your own, copies, and any built-in you turned off above | (turn the one above off) |
+| The **Finder** menu | Presets with **Finder menu** on. Out of the box: Preserve · Lossless, Preserve · Smaller and JPEG XL · Visually lossless | **Finder menu** |
+
+So picking JPEG XL and Smaller in the toolbar runs the "JPEG XL · Smaller" preset. In the preset list, an icon at the
+end of each row shows where it appears. The Format menu's **Choose Which Appear…** opens that list.
 
 You can also make your own presets. In the main window, change options in the inspector and choose
 **Save as Preset…**, or use the Presets menu in the toolbar. Manage them in Settings → Presets.
@@ -155,7 +163,7 @@ Save it as `web-photos.json` in the Presets folder. Its id is then `web-photos`.
   (a repack of JPEG files; other images converted to JPEG at lossless are skipped).
 
 Files that cannot be read are skipped, so one typo never breaks the rest. Two presets cannot share a name.
-Presets made by the app also have a `toolbar` entry (favorite, format and quality). The app uses it; you can leave it out of files you write by hand.
+Presets made by the app also have a `toolbar` entry (format, quality, and `favorite`, which is the **Format and Quality controls** switch). The app uses it; you can leave it out of files you write by hand.
 
 Here is a built-in preset as `imgcompress presets export keep-smaller` prints it:
 
