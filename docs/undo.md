@@ -27,7 +27,7 @@ The rest of this page covers the app first, then the command line.
 ## Undo in the app
 {: .mac}
 
-{% include shot.html src="undo-history" w=560 h=360 alt="The Recent Compressions window listing compressed photos, each with an Undo button" caption="Process → Recent Compressions & Undo… (⌥⌘Z) lists everything that can still be put back." %}
+{% include shot.html src="undo-history" w=560 h=460 alt="The Recent Compressions window listing compressed photos, each with an Undo button" caption="Process → Recent Compressions & Undo… (⌥⌘Z) lists everything that can still be put back." %}
 
 Before the app replaces or removes a file, it keeps a copy of the original.
 
