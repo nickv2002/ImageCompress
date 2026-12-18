@@ -143,8 +143,7 @@ You can find the same choice for the app in Settings → Defaults (and in each p
 
 ## What happens to originals
 
-{% comment %}TODO(screenshots): this section showed settings-general, whose originals choice moved to Settings → Defaults.
-Add the settings-defaults shot here in the screenshot pass.{% endcomment %}
+{% include shot.html src="settings-defaults" w=820 h=592 alt="Settings, Defaults pane with the Originals choice" caption="Originals is chosen in Settings → Defaults, and a preset can choose differently." %}
 
 Your defaults (Settings → Defaults in the app, `imgcompress defaults set --originals ...` on the command line) choose
 one of three, and a preset can choose differently:

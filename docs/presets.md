@@ -12,7 +12,6 @@ permalink: /presets/
 
 ## Built-in presets
 
-{% comment %}TODO(screenshots): retake settings-presets in the screenshot pass: the list now shows where each preset appears (toolbar, Presets menu and Finder icons) instead of stars, the editor has a "Show In" section, and each option says "Your default: ... Change in Settings…" / "This preset sets this ... Use Default".{% endcomment %}
 {% include shot.html src="settings-presets" w=820 h=592 alt="Settings, Presets pane: a list of presets with icons for where each appears, and the selected preset's options" caption="Settings → Presets. The icons on each row show where it appears; Show In changes that." %}
 
 There are 21 built-in presets: every output format (Preserve, JPEG XL, AVIF, HEIC, WebP, JPEG, PNG) at every
@@ -53,8 +52,7 @@ A preset stores only the options it sets. Every option it leaves out comes from 
 built-in ones. So to say "move replaced originals to the Trash" (or "keep them", or "save results in a folder") for all
 presets at once, set it once as a default instead of making a new set of presets.
 
-{% comment %}TODO(screenshots): new shot "settings-defaults" of Settings → Defaults (light and dark), showing the
-Originals row with "Not used by preset ..., which sets this itself" under it. Add it here with include shot.html.{% endcomment %}
+{% include shot.html src="settings-defaults" w=820 h=592 alt="Settings, Defaults pane: Destination, Suffix, Originals, Keep results, If the file exists and Preserve dates, which every preset starts from" caption="Settings → Defaults: what every preset starts from." %}
 
 The order, from bottom to top:
 
@@ -79,8 +77,7 @@ default: Keep. Use Default* means the preset chose something else; **Use Default
 every option (*Your default: ... Change in Settings…* where nothing changes it), or on none, choose **Always** or
 **Off** for **Show default hints in the inspector** at the bottom of Settings → Defaults.
 
-{% comment %}TODO(screenshots): retake "options-inspector" so it shows a "Your default" hint under an option the
-preset changes.{% endcomment %}
+{% include shot.html src="options-inspector" w=1186 h=512 alt="The main window with the Options inspector open: Originals changed to Keep for this run, with a note saying what it is otherwise" caption="An option changed for this run says so and what it is otherwise; ↺ puts it back." %}
 
 Your defaults are shared: the Finder menu and the `imgcompress` command use the same file. Presets you made earlier
 keep any option they set, even one equal to the default at the time, so changing a default never changes what such a
