@@ -56,6 +56,14 @@ original and the result, and rates how different they look, from *Visually lossl
 Use the slider, put the two side by side, or show only the difference. Zoom up to 8× (pinch, ⌘-scroll, or ⌘= and ⌘-)
 to see single pixels, and drag the small map at the top left to move around. Space closes it again.
 
+## Options for one run
+{: .mac}
+
+Click **Options** in the toolbar (or choose View → Show Options, or press ⌥⌘I) to open the options pane beside the file
+list. What you change there applies to the images you add next. It opens and closes with a short slide when you ask it
+to, and the window remembers whether you left it open. The common options are at the top. **Advanced**, below them,
+is closed until you open it, and the app remembers that too.
+
 Each Format and Quality pair is a [preset]({{ site.baseurl }}/presets/). Settings (⌘,) lets you change the defaults
 and make your own presets.
 
