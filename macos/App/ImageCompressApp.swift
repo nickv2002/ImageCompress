@@ -1,6 +1,21 @@
 import SwiftUI
 import UserNotifications
 
+/// SwiftUI opens the window on a normal launch, but not when a link starts the app (a Finder menu choice), nor when
+/// one arrives while the window is closed. The work would then run with nothing on screen.
+@MainActor enum MainWindow {
+    static let id = "main"
+    static var open: () -> Void = {}
+
+    /// Opens the window if it is closed. Waits a turn, so that a launch in progress can put its own window up first.
+    static func ensure() {
+        Task {
+            let there = NSApp.windows.contains { $0.identifier?.rawValue == id && ($0.isVisible || $0.isMiniaturized) }
+            if !there { open() }
+        }
+    }
+}
+
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private let notifications = NotificationDelegate()
     private let services = ServicesProvider()
@@ -16,6 +31,7 @@ import UserNotifications
     @objc func handleURLEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URL(string: s) else { return }
         JobStore.shared.handleOpen([url])
+        MainWindow.ensure()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -35,6 +51,7 @@ import UserNotifications
     // (avoids onOpenURL, which spawns extra windows).
     func application(_ application: NSApplication, open urls: [URL]) {
         JobStore.shared.handleOpen(urls)
+        MainWindow.ensure()
     }
 }
 
@@ -45,9 +62,11 @@ struct ImageCompressApp: App {
     private let presets = PresetStore.shared
 
     @AppStorage("showInspector") private var showInspector = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("ImageCompress", id: "main") {
+        let _ = MainWindow.open = { openWindow(id: MainWindow.id) }
+        Window("ImageCompress", id: MainWindow.id) {
             ContentView(store: store)
         }
         .windowToolbarStyle(.unified(showsTitle: false))

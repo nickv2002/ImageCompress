@@ -12,6 +12,7 @@ import AppKit
         store.presets.reload()
         store.add(files(pboard))
         NSApp.activate()
+        MainWindow.ensure()
         if start { store.process() }
     }
 
@@ -23,6 +24,7 @@ import AppKit
         let paths = files(pboard).map(\.path)
         guard !paths.isEmpty, let url = try? JobFile(preset: "keep-smaller", paths: paths, start: true).write() else { return }
         NSApp.activate()
+        MainWindow.ensure()
         JobStore.shared.handleOpen([url])
     }
     @objc func openService(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
