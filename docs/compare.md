@@ -13,7 +13,9 @@ wide: true
 
 <p class="lead">The same photos, compressed by ImageCompress into each format at four quality levels, and losslessly where the format can. Every picture on this page is the real compressed file, drawn by your own browser.</p>
 
-Each example is a {{ demo.crop.w }}×{{ demo.crop.h }} detail cut from a larger photo, so you can look at single pixels. The sizes are for that cut; the chart at the end also gives the size of the whole photo. The score is [SSIMULACRA2]({{ site.baseurl }}/formats/#how-visually-lossless-and-smaller-work), a measure of how close a result looks to the original: 90 and up is very hard to tell apart, 70 is a small loss that is hard to spot, and below 50 the damage is easy to see.
+JPEG appears twice, once for each of our [two JPEG encoders]({{ site.baseurl }}/jpeg-encoders/). For what each format is for, see [Formats and quality]({{ site.baseurl }}/formats/).
+
+Each example is a {{ demo.crop.w }}×{{ demo.crop.h }} detail cut from a larger photo, so you can look at single pixels. The sizes are for that cut; the chart at the end also gives the size of the whole photo. The score is [SSIMULACRA2]({{ site.baseurl }}/formats/#how-visually-lossless-and-smaller-work), a measure of how close a result looks to the original. **Higher scores are better, and 100 is identical. For file sizes, smaller is better.** As a guide, 90 and up is very hard to tell apart, 70 is a small loss that is hard to spot, and below 50 the damage is easy to see.
 
 <p class="support" id="support">Checking which formats this browser can show…</p>
 
@@ -104,6 +106,7 @@ Each point is one result for the photo you pick: further right looks closer to t
       {%- for f in demo.formats %}<button type="button" data-format="{{ f.id }}" aria-pressed="true" class="fmt-{{ f.id }}"><svg aria-hidden="true" width="14" height="14" viewBox="-7 -7 14 14"><path class="mark"/></svg>{{ f.name }}</button>{% endfor %}
     </div>
   </div>
+  <p class="chart-ytitle"><b>File size against quality score</b> Lower is a smaller file, further right is closer to the original. The best results are towards the bottom right.</p>
   <div class="chart-plot" id="chart-plot">
     <svg id="chart-svg" role="group" aria-label="File size against quality score"></svg>
     <div class="chart-tip" id="chart-tip" hidden></div>
@@ -115,7 +118,7 @@ Each point is one result for the photo you pick: further right looks closer to t
 <details class="numbers">
 <summary>All results as a table</summary>
 
-<p>Sizes are for the {{ demo.crop.w }}×{{ demo.crop.h }} cut, followed by the score. Point at a size for the whole-photo size. <b>View</b> opens a result in the comparison, next to the original.</p>
+<p>Sizes are for the {{ demo.crop.w }}×{{ demo.crop.h }} cut, followed by the score. A smaller size is better, and a score closer to 100 is better. Point at a size for the whole-photo size. <b>View</b> opens a result in the comparison, next to the original.</p>
 
 {% for p in demo.photos %}
 <h3 id="table-{{ p.id }}">{{ p.title }}</h3>
@@ -144,7 +147,19 @@ Each point is one result for the photo you pick: further right looks closer to t
 <p>A dash means there is no such result: JPEG (either encoder), AVIF and HEIC have no lossless mode for new pictures in ImageCompress, and PNG is always lossless.</p>
 </details>
 
-The cuts and results were made with `scripts/docs_format_demo.sh` in the [source repository]({{ site.repo }}), using imgcompress {{ demo.version }}. JPEG is shown twice: made with the default encoder, [jpegli]({{ site.baseurl }}/formats/#jpeg-encoders), and with MozJPEG. At the same quality score MozJPEG made Visually lossless files 6–15% larger on these images; at a fixed Quality 50 or 25 its files are smaller, but they also score lower, so compare the two at equal scores, not equal settings. "Lossless" keeps every pixel exactly, so it scores 100; PNG, WebP and JPEG XL can do it. The whole photos start as JPEGs, and lossless JPEG XL repacks the JPEG itself, so the original file can be rebuilt bit for bit. "Visually lossless" and "Smaller" pick the quality for each image by searching for a score of 88 and 70. "Quality 50" and "Quality 25" are fixed settings, there to show where each format starts to break down. Photo credits are on the [Acknowledgements]({{ site.baseurl }}/acknowledgements/#sample-photos) page.
+The cuts and results were made with `scripts/docs_format_demo.sh` in the [source repository]({{ site.repo }}), using imgcompress {{ demo.version }}. The same quality number means different things in the two JPEG encoders, so compare them at equal scores, not equal settings. "Lossless" keeps every pixel exactly, so it scores 100; PNG, WebP and JPEG XL can do it. The whole photos start as JPEGs, and lossless JPEG XL repacks the JPEG itself, so the original file can be rebuilt bit for bit. "Visually lossless" and "Smaller" pick the quality for each image by searching for a score of 88 and 70. "Quality 50" and "Quality 25" are fixed settings, there to show where each format starts to break down. Photo credits are on the [Acknowledgements]({{ site.baseurl }}/acknowledgements/#sample-photos) page.
+
+## jpegli against MozJPEG
+
+Normally ImageCompress tries [both encoders]({{ site.baseurl }}/jpeg-encoders/) on each picture and keeps the better result. This page shows them separately. Over {{ site.data.jpeg_encoders.images }} images, jpegli did better at high quality and MozJPEG at heavy compression:
+
+<div class="chart enc-chart" data-chart="score"></div>
+<p class="chart-note">jpegli's average file size compared with MozJPEG's. Below the line, jpegli is smaller. Photos include textures; graphics are screenshots, icons and cut-out objects.</p>
+<noscript><p>The chart needs JavaScript. The same results are in a table on the page linked below.</p></noscript>
+
+[Two JPEG encoders]({{ site.baseurl }}/jpeg-encoders/) explains how the better one is picked.
+
+{% include encoder-charts.html %}
 
 <script>
 (function () {
@@ -353,8 +368,8 @@ The cuts and results were made with `scripts/docs_format_demo.sh` in the [source
       node("line", { x1: m.l, x2: W - m.r, y1: Y(kb), y2: Y(kb), "class": "grid" }, g);
       node("text", { x: m.l - 8, y: Y(kb) + 4, "class": "tick", "text-anchor": "end" }, g).textContent = kb >= 1 ? kb : kb.toFixed(1);
     });
-    node("text", { x: m.l + (W - m.l - m.r) / 2, y: H - 8, "class": "axis-title", "text-anchor": "middle" }, g).textContent = "Quality score (SSIMULACRA2) →";
-    node("text", { x: 14, y: m.t + (H - m.t - m.b) / 2, "class": "axis-title", "text-anchor": "middle", transform: "rotate(-90 14 " + (m.t + (H - m.t - m.b) / 2) + ")" }, g).textContent = "File size, KB →";
+    node("text", { x: m.l + (W - m.l - m.r) / 2, y: H - 8, "class": "axis-title", "text-anchor": "middle" }, g).textContent = "Quality score (100 = identical) →";
+    node("text", { x: 14, y: m.t + (H - m.t - m.b) / 2, "class": "axis-title", "text-anchor": "middle", transform: "rotate(-90 14 " + (m.t + (H - m.t - m.b) / 2) + ")" }, g).textContent = "File size, KB (lower is better)";
     // Reference lines.
     [[88, "Visually lossless"], [70, "Smaller"]].forEach(function (ref) {
       if (ref[0] < x0) return;

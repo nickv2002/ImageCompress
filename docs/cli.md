@@ -44,7 +44,7 @@ imgcompress options schema
 | --- | --- |
 | `run` | Compress or convert files and folders. |
 | `preview` | Encode one file with the chosen options, write it to `--out` and report the size. It leaves the input alone. |
-| `score ORIGINAL COMPRESSED` | How close the compressed image looks to the original, as a SSIMULACRA2 score: 100 is identical, 88 and up is visually lossless, about 70 shows small differences up close. `--json` prints JSON. |
+| `score ORIGINAL COMPRESSED` | How close the compressed image looks to the original, as a SSIMULACRA2 score: 100 is identical, 88 and up is visually lossless, about 70 shows small differences up close. Also gives the [Butteraugli]({{ site.baseurl }}/jpeg-encoders/#how-it-picks) distance, where 0 is identical and lower is closer. `--json` prints JSON. |
 | `presets` | List, show, export, import, delete and reset presets. See [Presets]({{ site.baseurl }}/presets/). |
 | `defaults` | Your defaults, under every preset: `defaults show` (`--all` for every option), `defaults set --originals trash` (any option flags), `defaults unset originals`, `defaults reset`, `defaults path`. See [Your defaults]({{ site.baseurl }}/presets/#your-defaults). |
 | `options schema` | Print every option as a JSON Schema. |
@@ -124,10 +124,10 @@ JPEG:
 
 | Option | Meaning |
 | --- | --- |
-| `--jpeg-encoder jpegli\|mozjpeg` | The encoder. jpegli is the default and usually gives a smaller file at the same visual quality (see [JPEG encoders]({{ site.baseurl }}/formats/#jpeg-encoders)). mozjpeg is the long-standing alternative. |
+| `--jpeg-encoder auto\|jpegli\|mozjpeg` | The encoder. auto, the default, tries both when there is a target quality and [keeps the better result]({{ site.baseurl }}/jpeg-encoders/); at a fixed quality it uses jpegli. Choosing one is faster. |
 | `--jpeg-quality 1-100\|lossless` | Lossless keeps the picture data and only repacks it, so it works only on JPEG files. Asking for lossless when converting another format to JPEG skips that file; choose a quality, or a lossless format (PNG, WebP or JPEG XL). With no JPEG quality given, other formats become JPEG at quality 85. |
 | `--jpeg-progressive`, `--no-jpeg-progressive` | Progressive files. |
-| `--jpeg-subsampling auto\|444\|422\|420` | Colour detail. |
+| `--jpeg-subsampling auto\|444\|422\|420` | Colour detail: 444 is full size, 420 is half size and smallest. auto [chooses for you]({{ site.baseurl }}/jpeg-encoders/#colour-size-rules). |
 
 PNG:
 
@@ -195,10 +195,20 @@ GIF and SVG:
 | Option | Meaning |
 | --- | --- |
 | `--history`, `--no-history` | Skip files already processed with the same options. On by default. |
-| `--jobs N` | How many files at once. `0` uses every core. |
+| `--jobs N` | The most files at once. `0`, the default, allows one for each processor core. Fewer run when [memory is short or the computer is busy](#many-files-at-once). |
 | `--dry-run` | Print the plan and change nothing. |
 | `--json` | Print one JSON event per line, for scripts. |
 | `-q`, `--quiet` / `-v`, `--verbose` | Less or more output. |
+
+### Many files at once
+
+Files wait in one queue, and workers take the next one from the top. How many run together changes during the run:
+
+- **Memory:** a file starts only if the memory it is expected to need fits what the computer can spare. A huge photo waits for room, or runs alone. Up to 16 smaller files may go ahead of it, and then it is next.
+- **Processor:** when other programs are busy, fewer files start, but never fewer than half the number of cores (or `--jobs`, if that is lower). On Linux, low-priority (`nice`) work counts for only a quarter.
+- **Pressure:** if the system runs short of memory, the number drops further, down to one at a time.
+
+Files already running are never stopped. In a container, its memory and processor limits are respected.
 
 ## Exit codes
 

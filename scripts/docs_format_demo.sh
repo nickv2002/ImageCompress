@@ -118,7 +118,7 @@ encode() {
     q25) opts+=(--quality 25) ;;
     lossless) opts+=(--quality lossless) ;;
   esac
-  [[ $format == jpeg ]] && ext=jpg
+  [[ $format == jpeg ]] && { ext=jpg; opts+=(--jpeg-encoder jpegli); }
   # HEIC has no built-in quality search: bisect the quality on the crop for the target, reuse that quality for the whole photo.
   if [[ $format == heic && ( $level == vl || $level == smaller ) ]]; then
     local qvar=HEIC_Q_$level
@@ -220,8 +220,8 @@ def kb(n):
 
 names = {"jpeg": "JPEG (jpegli)", "mozjpeg": "JPEG (MozJPEG)", "webp": "WebP", "avif": "AVIF", "jxl": "JPEG XL", "heic": "HEIC", "png": "PNG"}
 formats = [
-    ("jpeg", "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli, ImageCompress's default JPEG encoder.", "Everywhere."),
-    ("mozjpeg", "The same JPEG format made with the MozJPEG encoder, the choice in Settings → JPEG for the smallest files at a fixed quality number.", "Everywhere."),
+    ("jpeg", "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli, one of our two JPEG encoders.", "Everywhere."),
+    ("mozjpeg", "The same JPEG format made with the MozJPEG encoder. Often smaller than jpegli at heavy compression, larger at high quality.", "Everywhere."),
     ("webp", "Smaller files than JPEG for photos and graphics, with transparency and animation.", "All current browsers."),
     ("avif", "Small files at good quality, especially for photos at low and medium quality.", "All current browsers."),
     ("jxl", "High quality at small sizes, and lossless recompression of existing JPEGs.", 'Chrome 155+, Firefox 158+, Opera and Safari (still pictures only: no animation or progressive loading); not Edge yet. <a href="https://caniuse.com/jpegxl">Current support</a>.'),

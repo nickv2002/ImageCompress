@@ -7,6 +7,8 @@ The engine is a single Rust library (`compress-core`) with every codec embedded,
 - `imgcompress`: the CLI (macOS universal, static Linux musl builds for x86_64 and aarch64);
 - `ImageCompress.app`: a SwiftUI app (macOS 15+) that drives the same engine, with a Finder Sync submenu, Settings for every encoder option and Sparkle updates.
 
+Give it a quality target for a JPEG and it tries both Google's jpegli and Mozilla's MozJPEG, measures the results and [keeps the better one](https://nickv2002.github.io/ImageCompress/jpeg-encoders/).
+
 ## Install
 
 **macOS app** (includes the `imgcompress` command; updates itself):

@@ -10,11 +10,13 @@ permalink: /formats/
 
 <p class="lead">Pick a format and how much loss you accept; ImageCompress works out the rest for each image.</p>
 
+To see the formats next to each other, go to the [Format comparison]({{ site.baseurl }}/compare/).
+
 ## Formats it can handle
 
 | Format | Read | Write | Notes |
 | --- | --- | --- | --- |
-| JPEG | yes | yes | |
+| JPEG | yes | yes | [Two encoders]({{ site.baseurl }}/jpeg-encoders/) compete, and the better result is kept. |
 | PNG | yes | yes | Animated PNG is optimised when the pixels are not changed. |
 | WebP | yes | yes | Animated WebP too. |
 | GIF | yes | no | Animated GIFs are optimised as GIFs. They can also become animated WebP or AVIF. |
@@ -63,9 +65,9 @@ JPEG, WebP, AVIF and JPEG XL, ImageCompress tests each image on its own.
 
 1. It encodes the image at a trial quality.
 2. It decodes the result and scores it against the original with SSIMULACRA2, a measure of how different two images look to a person.
-3. It adjusts the quality and repeats, up to 6 encodes per image, until it finds the lowest quality whose score still reaches the target.
+3. It adjusts the quality and repeats, up to 6 encodes per search (JPEG runs a search for each encoder), until it finds the lowest quality whose score still reaches the target.
 
-The targets are 88 for Visually lossless and 70 for Smaller. A higher score means closer to the original. The result lands within about 1.5 points above the target.
+The targets are 88 for Visually lossless and 70 for Smaller. A higher score means closer to the original, and 100 is identical. The result lands within about 1.5 points above the target.
 For very large images the search runs on sample tiles taken at full resolution, then the final quality is checked on the whole image.
 
 Other formats work a little differently:
@@ -77,28 +79,15 @@ Other formats work a little differently:
 
 ## JPEG encoders
 
-ImageCompress writes JPEG with **jpegli** by default. jpegli is Google's JPEG encoder, from the JPEG XL project
-(libjxl). It makes ordinary JPEG files that every JPEG decoder opens. Google's [announcement](https://opensource.googleblog.com/2024/04/introducing-jpegli-new-jpeg-coding-library.html)
-says it uses adaptive quantization to reduce noise and improve image quality, and claims about 35% better
-compression at high quality settings in its own tests. It can also work with 10 or more bits per component to avoid
-banding in slow gradients, but Google says that needs application support.
+Why settle for one encoder? Given a quality target, ImageCompress tries both Google's **jpegli** and Mozilla's **MozJPEG**, measures the results and keeps the better one. Both make ordinary JPEG files that open everywhere. [Two JPEG encoders]({{ site.baseurl }}/jpeg-encoders/) explains how it picks and what we found over 153 images.
 
-**mozjpeg** is the other encoder, and the long-standing reference. Choose it with `--jpeg-encoder mozjpeg` in
-the command line, or with Encoder in the JPEG section of the options panel.
+At a fixed quality number, jpegli is used. To always use one encoder, set Encoder in the JPEG section of the options panel, or use `--jpeg-encoder jpegli` or `--jpeg-encoder mozjpeg`.
 
-We measured both on the four sample images from the [format comparison]({{ site.baseurl }}/compare/), at Visually
-lossless (score 88). jpegli gave the smaller file every time:
+### Colour detail
 
-| Photo | jpegli | mozjpeg | Smaller by |
-| --- | --- | --- | --- |
-| Landscape | 92.3 KB | 100.5 KB | 8% |
-| Portrait | 65.6 KB | 75.6 KB | 13% |
-| City | 68.7 KB | 77.7 KB | 12% |
-| Graphic | 31.6 KB | 33.0 KB | 4% |
+JPEG can store colour at full size (4:4:4) or half size (4:2:0). Half size saves space and is hard to see in photos, but softens the edges of small coloured text. **Automatic** chooses for you: at Visually lossless it tries both and keeps the smaller file, and at Smaller it uses half size unless full size does better. The [full rules]({{ site.baseurl }}/jpeg-encoders/#colour-size-rules) also cover fixed quality numbers.
 
-These are single crops, so treat the figures as a guide, not a promise. At the same fixed quality number (85) the
-two encoders do not give the same picture: jpegli's files were larger but scored higher, so compare at a score, as
-Visually lossless does.
+To always keep full colour detail, choose 4:4:4 (`--jpeg-subsampling 444`).
 
 Lossless JPEG repacks are a separate path. They do not use either encoder to re-encode the picture: the
 image data is kept and only repacked.

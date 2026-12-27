@@ -36,6 +36,21 @@ description: Smaller images that look the same. Compress and convert PNG, JPEG, 
     <a href="{{ site.baseurl }}/formats/">Which one should I use?</a></p>
 </section>
 
+<section class="section" id="jpeg">
+  <h2>Two JPEG encoders compete. You keep the winner.</h2>
+  <p class="sub">Google's jpegli and Mozilla's MozJPEG are both excellent, and neither wins every time. At Visually lossless
+    and Smaller, ImageCompress tries both on your picture and keeps the better result, automatically.</p>
+  <div class="grid">
+    <div class="card">{% include pills.html on="both" %}<h3>Both get a turn</h3><p>Each encoder looks for the smallest file it can
+      make that still reaches your quality target.</p></div>
+    <div class="card">{% include pills.html on="both" %}<h3>Judged by two measures</h3><p>SSIMULACRA2 and Butteraugli both score how
+      close each result looks to your original.</p></div>
+    <div class="card">{% include pills.html on="both" %}<h3>The picture decides</h3><p>Over {{ site.data.jpeg_encoders.images }} test images at Visually
+      lossless, jpegli won 127 and MozJPEG won 26. You never have to guess which.</p></div>
+  </div>
+  <p class="sub" style="margin-top:16px"><a href="{{ site.baseurl }}/jpeg-encoders/">See how it picks, and the test results</a></p>
+</section>
+
 <section class="section" id="presets">
   <h2>Make your own presets</h2>
   <p class="sub">Twenty-one presets are built in, one for every format and quality. When you want something else,
@@ -71,17 +86,14 @@ description: Smaller images that look the same. Compress and convert PNG, JPEG, 
       Undo refuses if the file changed since. <a href="{{ site.baseurl }}/undo/">How undo works</a></p></div>
     <div class="card">{% include pills.html on="both" %}<h3>Never bigger</h3><p>A result is only kept when it is smaller than the original. Files are
       replaced atomically, and existing files are never overwritten unless you ask.</p></div>
-    <div class="card">{% include pills.html on="both" %}<h3>Smaller JPEGs than mozjpeg</h3><p>JPEGs are made with Google's jpegli by default.
-      At the same visual quality its files came out 4–13% smaller than mozjpeg's in our tests, and they open
-      everywhere a JPEG does. <a href="{{ site.baseurl }}/formats/#jpeg-encoders">JPEG encoders</a></p></div>
     <div class="card">{% include pills.html on="both" %}<h3>Your metadata, your call</h3><p>Keep the colour profile, keep everything, or keep EXIF without
       GPS location. Dates are preserved.</p></div>
-    <div class="card">{% include pills.html on="both" %}<h3>Everything built in</h3><p>Every encoder is part of the app: jpegli (the default for JPEG), mozjpeg, oxipng,
+    <div class="card">{% include pills.html on="both" %}<h3>Everything built in</h3><p>Every encoder is part of the app: jpegli, MozJPEG, oxipng,
       libimagequant, libjxl, libavif, libwebp and gifsicle. No Homebrew or Python needed.</p></div>
   </div>
   <div class="gallery">
     {% include shot.html src="finder-menu" w=915 h=660 alt="Finder context menu with an ImageCompress submenu listing presets" caption="Right-click in Finder and pick a preset." %}
-    {% include shot.html src="before-after" w=1172 h=739 alt="The Before / After sheet in Slider view at 2× zoom on a lynx photo, with a navigator map, original 516 KB, result 432 KB, and the verdict Visually lossless, similarity 88.2 of 100" caption="Space opens the comparison: zoom in to single pixels and see how close the result looks." %}
+    {% include shot.html src="before-after" w=1200 h=860 alt="The Before / After sheet in Slider view at 2× zoom on a lynx photo, with a navigator map, the results of both JPEG encoders with jpegli kept, original 516 KB, result 441 KB, and the verdict Visually lossless, similarity 88.2 of 100" caption="Space opens the comparison: zoom in to single pixels and see how close the result looks." %}
     {% include shot.html src="options-inspector" w=1186 h=512 alt="The main window with the Options inspector open beside the file list" caption="The Options inspector changes settings for the files you add next." %}
     {% include shot.html src="settings-avif" w=820 h=592 alt="Settings, AVIF defaults: quality, alpha quality, speed and bit depth" caption="Every encoder's defaults are in Settings." %}
   </div>

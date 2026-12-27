@@ -43,6 +43,8 @@ By default the app replaces each file with the smaller version and moves the ori
 happens to originals for every preset in Settings → Defaults). It also keeps a copy of every original so you can
 [undo]({{ site.baseurl }}/undo/). A result is only kept if it is smaller than the original.
 
+Making JPEGs at Visually lossless or Smaller? ImageCompress tests [two encoders]({{ site.baseurl }}/jpeg-encoders/) on each picture and gives you the better result.
+
 Just took a screenshot? Drag the small thumbnail that appears in the corner of the screen straight onto the
 ImageCompress window or its Dock icon. The compressed screenshot is saved where your screenshots normally go
 (the Desktop, unless you changed it in the Screenshot app's Options menu).
@@ -55,6 +57,8 @@ Select a finished image and press Space or ⌘Y to compare Before and After. The
 original and the result, and rates how different they look, from *Visually lossless* to *Large differences*.
 Use the slider, put the two side by side, or show only the difference. Zoom up to 8× (pinch, ⌘-scroll, or ⌘= and ⌘-)
 to see single pixels, and drag the small map at the top left to move around. Space closes it again.
+
+When [two encoders]({{ site.baseurl }}/jpeg-encoders/) competed for a JPEG, the comparison shows both results. Switch between them, or put jpegli and MozJPEG next to each other.
 
 ## Options for one run
 {: .mac}

@@ -8,14 +8,14 @@
   {
    "id": "jpeg",
    "name": "JPEG (jpegli)",
-   "good_at": "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli, ImageCompress's default JPEG encoder.",
+   "good_at": "Photos that need to open anywhere, with fast encoding and decoding. Encoded here with jpegli, one of our two JPEG encoders.",
    "shows_in": "Everywhere.",
    "breaks": "Square 8×8 blocks and flat patches of colour."
   },
   {
    "id": "mozjpeg",
    "name": "JPEG (MozJPEG)",
-   "good_at": "The same JPEG format made with the MozJPEG encoder, the choice in Settings → JPEG for the smallest files at a fixed quality number.",
+   "good_at": "The same JPEG format made with the MozJPEG encoder. Often smaller than jpegli at heavy compression, larger at high quality.",
    "shows_in": "Everywhere.",
    "breaks": "Square 8×8 blocks and flat patches of colour, a little blockier than jpegli."
   },
@@ -109,77 +109,77 @@
      "format_name": "JPEG (jpegli)",
      "level": "smaller",
      "src": "landscape/jpeg-smaller.jpg",
-     "bytes": 43755,
+     "bytes": 43920,
      "kb": 44,
      "saved": 88,
-     "score": 70.3,
-     "full_kb": 476
+     "score": 70.2,
+     "full_kb": 456
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q50",
      "src": "landscape/jpeg-q50.jpg",
-     "bytes": 35696,
-     "kb": 36,
-     "saved": 90,
-     "score": 64.1,
-     "full_kb": 402
+     "bytes": 29982,
+     "kb": 30,
+     "saved": 91,
+     "score": 58.9,
+     "full_kb": 331
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q25",
      "src": "landscape/jpeg-q25.jpg",
-     "bytes": 25456,
-     "kb": 25,
-     "saved": 93,
-     "score": 51.9,
-     "full_kb": 286
+     "bytes": 21107,
+     "kb": 21,
+     "saved": 94,
+     "score": 46.7,
+     "full_kb": 237
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "vl",
      "src": "landscape/mozjpeg-vl.jpg",
-     "bytes": 102961,
-     "kb": 103,
-     "saved": 71,
-     "score": 88.1,
-     "full_kb": 1010
+     "bytes": 95776,
+     "kb": 96,
+     "saved": 73,
+     "score": 88.4,
+     "full_kb": 1026
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "smaller",
      "src": "landscape/mozjpeg-smaller.jpg",
-     "bytes": 41492,
+     "bytes": 41265,
      "kb": 41,
      "saved": 88,
-     "score": 70.3,
-     "full_kb": 487
+     "score": 70.0,
+     "full_kb": 457
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q50",
      "src": "landscape/mozjpeg-q50.jpg",
-     "bytes": 28895,
-     "kb": 29,
-     "saved": 92,
-     "score": 59.1,
-     "full_kb": 326
+     "bytes": 30402,
+     "kb": 30,
+     "saved": 91,
+     "score": 62.2,
+     "full_kb": 341
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q25",
      "src": "landscape/mozjpeg-q25.jpg",
-     "bytes": 16818,
+     "bytes": 17393,
      "kb": 17,
      "saved": 95,
-     "score": 39.2,
-     "full_kb": 183
+     "score": 42.1,
+     "full_kb": 186
     },
     {
      "format": "webp",
@@ -423,77 +423,77 @@
      "format_name": "JPEG (jpegli)",
      "level": "smaller",
      "src": "portrait/jpeg-smaller.jpg",
-     "bytes": 29822,
-     "kb": 30,
+     "bytes": 28433,
+     "kb": 28,
      "saved": 90,
-     "score": 70.5,
-     "full_kb": 237
+     "score": 70.6,
+     "full_kb": 204
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q50",
      "src": "portrait/jpeg-q50.jpg",
-     "bytes": 26786,
-     "kb": 27,
-     "saved": 91,
-     "score": 67.2,
-     "full_kb": 225
+     "bytes": 22031,
+     "kb": 22,
+     "saved": 92,
+     "score": 63.5,
+     "full_kb": 183
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q25",
      "src": "portrait/jpeg-q25.jpg",
-     "bytes": 18534,
-     "kb": 19,
-     "saved": 94,
-     "score": 53.3,
-     "full_kb": 168
+     "bytes": 15234,
+     "kb": 15,
+     "saved": 95,
+     "score": 52.6,
+     "full_kb": 135
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "vl",
      "src": "portrait/mozjpeg-vl.jpg",
-     "bytes": 77366,
-     "kb": 77,
-     "saved": 73,
-     "score": 88.2,
-     "full_kb": 465
+     "bytes": 69767,
+     "kb": 70,
+     "saved": 76,
+     "score": 88.7,
+     "full_kb": 418
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "smaller",
      "src": "portrait/mozjpeg-smaller.jpg",
-     "bytes": 29969,
-     "kb": 30,
+     "bytes": 28524,
+     "kb": 29,
      "saved": 90,
-     "score": 70.2,
-     "full_kb": 234
+     "score": 70.3,
+     "full_kb": 217
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q50",
      "src": "portrait/mozjpeg-q50.jpg",
-     "bytes": 21433,
-     "kb": 21,
-     "saved": 93,
-     "score": 61.9,
-     "full_kb": 167
+     "bytes": 22342,
+     "kb": 22,
+     "saved": 92,
+     "score": 64.7,
+     "full_kb": 172
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q25",
      "src": "portrait/mozjpeg-q25.jpg",
-     "bytes": 12082,
+     "bytes": 12180,
      "kb": 12,
      "saved": 96,
-     "score": 41.1,
-     "full_kb": 99
+     "score": 46.1,
+     "full_kb": 101
     },
     {
      "format": "webp",
@@ -737,77 +737,77 @@
      "format_name": "JPEG (jpegli)",
      "level": "smaller",
      "src": "city/jpeg-smaller.jpg",
-     "bytes": 30071,
-     "kb": 30,
-     "saved": 88,
-     "score": 70.3,
-     "full_kb": 336
+     "bytes": 31736,
+     "kb": 32,
+     "saved": 87,
+     "score": 70.1,
+     "full_kb": 310
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q50",
      "src": "city/jpeg-q50.jpg",
-     "bytes": 24067,
-     "kb": 24,
-     "saved": 90,
-     "score": 63.8,
-     "full_kb": 322
+     "bytes": 19886,
+     "kb": 20,
+     "saved": 92,
+     "score": 58.1,
+     "full_kb": 271
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q25",
      "src": "city/jpeg-q25.jpg",
-     "bytes": 17368,
-     "kb": 17,
-     "saved": 93,
-     "score": 53.1,
-     "full_kb": 243
+     "bytes": 14442,
+     "kb": 14,
+     "saved": 94,
+     "score": 48.1,
+     "full_kb": 204
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "vl",
      "src": "city/mozjpeg-vl.jpg",
-     "bytes": 79531,
-     "kb": 80,
-     "saved": 68,
-     "score": 88.2,
-     "full_kb": 723
+     "bytes": 75491,
+     "kb": 75,
+     "saved": 70,
+     "score": 88.9,
+     "full_kb": 690
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "smaller",
      "src": "city/mozjpeg-smaller.jpg",
-     "bytes": 32688,
-     "kb": 33,
-     "saved": 87,
-     "score": 70.3,
-     "full_kb": 332
+     "bytes": 36956,
+     "kb": 37,
+     "saved": 85,
+     "score": 70.4,
+     "full_kb": 323
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q50",
      "src": "city/mozjpeg-q50.jpg",
-     "bytes": 19486,
-     "kb": 19,
+     "bytes": 19723,
+     "kb": 20,
      "saved": 92,
-     "score": 58.2,
-     "full_kb": 251
+     "score": 56.8,
+     "full_kb": 254
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q25",
      "src": "city/mozjpeg-q25.jpg",
-     "bytes": 11478,
+     "bytes": 11444,
      "kb": 11,
      "saved": 95,
-     "score": 40.8,
-     "full_kb": 150
+     "score": 41.6,
+     "full_kb": 148
     },
     {
      "format": "webp",
@@ -1044,84 +1044,84 @@
      "kb": 32,
      "saved": 9,
      "score": 88.5,
-     "full_kb": 384
+     "full_kb": 274
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "smaller",
      "src": "graphic/jpeg-smaller.jpg",
-     "bytes": 15571,
+     "bytes": 15810,
      "kb": 16,
-     "saved": 56,
-     "score": 70.1,
-     "full_kb": 384
+     "saved": 55,
+     "score": 70.3,
+     "full_kb": 107
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q50",
      "src": "graphic/jpeg-q50.jpg",
-     "bytes": 16300,
-     "kb": 16,
-     "saved": 54,
-     "score": 71.3,
-     "full_kb": 122
+     "bytes": 14031,
+     "kb": 14,
+     "saved": 60,
+     "score": 67.1,
+     "full_kb": 103
     },
     {
      "format": "jpeg",
      "format_name": "JPEG (jpegli)",
      "level": "q25",
      "src": "graphic/jpeg-q25.jpg",
-     "bytes": 12995,
-     "kb": 13,
-     "saved": 63,
-     "score": 64.3,
-     "full_kb": 97
+     "bytes": 10976,
+     "kb": 11,
+     "saved": 69,
+     "score": 61.6,
+     "full_kb": 82
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "vl",
      "src": "graphic/mozjpeg-vl.jpg",
-     "bytes": 33842,
-     "kb": 34,
-     "saved": 4,
-     "score": 88.8,
-     "full_kb": 380
+     "bytes": 30789,
+     "kb": 31,
+     "saved": 13,
+     "score": 88.4,
+     "full_kb": 271
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "smaller",
      "src": "graphic/mozjpeg-smaller.jpg",
-     "bytes": 11953,
-     "kb": 12,
-     "saved": 66,
-     "score": 70.0,
-     "full_kb": 380
+     "bytes": 13746,
+     "kb": 14,
+     "saved": 61,
+     "score": 70.5,
+     "full_kb": 105
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q50",
      "src": "graphic/mozjpeg-q50.jpg",
-     "bytes": 12214,
+     "bytes": 12473,
      "kb": 12,
-     "saved": 66,
-     "score": 71.0,
-     "full_kb": 91
+     "saved": 65,
+     "score": 68.9,
+     "full_kb": 92
     },
     {
      "format": "mozjpeg",
      "format_name": "JPEG (MozJPEG)",
      "level": "q25",
      "src": "graphic/mozjpeg-q25.jpg",
-     "bytes": 8408,
-     "kb": 8.4,
+     "bytes": 8327,
+     "kb": 8.3,
      "saved": 76,
-     "score": 58.1,
-     "full_kb": 63
+     "score": 58.6,
+     "full_kb": 62
     },
     {
      "format": "webp",

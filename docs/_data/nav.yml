@@ -25,6 +25,15 @@
     - { title: Compare side by side, id: compare-side-by-side }
     - { title: Where each format breaks down, id: where-each-format-breaks-down }
     - { title: Size against quality, id: size-against-quality }
+    - { title: jpegli against MozJPEG, id: jpegli-against-mozjpeg }
+- title: Two JPEG encoders
+  url: /jpeg-encoders/
+  platforms: [mac, cli]
+  sections:
+    - { title: How it picks, id: how-it-picks }
+    - { title: Why try both?, id: why-try-both }
+    - { title: The two encoders, id: the-two-encoders }
+    - { title: The details, id: the-details }
 - title: Presets
   url: /presets/
   platforms: [mac, cli]

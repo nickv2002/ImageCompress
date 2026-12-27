@@ -253,5 +253,39 @@ button.view { display: none; font-size: 12px; padding: 2px 8px; margin-left: 4px
   box-shadow: 0 4px 16px rgba(0,0,0,.14); padding: 8px 10px; font-size: 13px; line-height: 1.45; color: var(--muted); max-width: 260px; }
 .chart-tip strong { display: block; color: var(--text); font-size: 16px; }
 .prose .chart-note { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+/* jpegli and MozJPEG charts (assets/encoder-charts.js) */
+.enc-chart { --s-moz: #eb6834; --s-graphics: #4a3aa7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .enc-chart { --s-moz: #d95926; --s-graphics: #9085e9; } }
+:root[data-theme="dark"] .enc-chart { --s-moz: #d95926; --s-graphics: #9085e9; }
+.enc-chart .s-jpegli { --c: var(--s-jpeg); } .enc-chart .s-moz { --c: var(--s-moz); } .enc-chart .s-photos { --c: var(--s-avif); } .enc-chart .s-graphics { --c: var(--s-graphics); }
+.enc-chart svg { display: block; width: 100%; touch-action: pan-y; }
+.enc-chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.enc-chart .line { stroke: var(--c); }
+.enc-chart .dot { fill: var(--c); stroke: var(--surface); stroke-width: 1; }
+.enc-chart .zero, .enc-chart .cross { stroke: var(--muted); stroke-width: 1; }
+.enc-chart .median { stroke: var(--text); stroke-width: 2; }
+.enc-chart .s-all { --c: var(--text); } .enc-chart .line.s-all { stroke-width: 3.5; }
+.enc-chart .s-kind0 { --c: var(--s-avif); } .enc-chart .s-kind1 { --c: var(--s-jpeg); } .enc-chart .s-kind2 { --c: var(--s-webp); } .enc-chart .s-kind3 { --c: var(--s-jxl); }
+.enc-chart .s-kind4 { --c: var(--s-mozjpeg); } .enc-chart .s-kind5 { --c: var(--s-png); } .enc-chart .s-kind6 { --c: var(--s-heic); }
+.enc-chart .mark { fill: var(--c); stroke-width: 1.5; }
+.enc-chart .legend { margin: 0 0 12px -8px; } .enc-chart .legend svg { width: 20px; }
+.enc-chart .side { fill: var(--text); font-weight: 600; }
+.enc-chart .end-label { font-size: 13px; font-weight: 600; }
+.enc-chart .seg { margin-bottom: 12px; }
+.chart .chart-ytitle { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.chart-ytitle b { display: block; color: var(--text); }
+.tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tip-row b { color: var(--text); }
+.enc-chart .chart-tip { max-width: none; width: max-content; }
+.tip-row i { flex: none; width: 12px; height: 3px; border-radius: 2px; background: var(--c); }
+.prose .enc-chart + .chart-note { margin: -8px 0 20px; }
+/* jpegli against MozJPEG table: blue = jpegli smaller, orange = MozJPEG smaller, stronger = bigger gap; the words carry the meaning. */
+.enc-table { font-size: 14px; }
+.table-title { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.table-title b { display: block; font-size: 14px; color: var(--text); }
+.enc-table td { white-space: nowrap; }
+.enc-table td.win { background: color-mix(in srgb, #2a78d6 var(--p), transparent); }
+.enc-table td.lose { background: color-mix(in srgb, #eb6834 var(--p), transparent); }
+.enc-table tr.all > * { border-top: 2px solid var(--line); font-weight: 600; }
 details.numbers { margin: 8px 0 24px; }
 details.numbers > summary { cursor: pointer; font-weight: 600; color: var(--accent); }

@@ -43,6 +43,7 @@ ImageCompress is built on these projects, among others:
 - **libaom, libavif, dav1d, libyuv**: AVIF (BSD-2-Clause or BSD-3-Clause, with the Alliance for Open Media Patent License 1.0).
 - **libjxl, jpegli, libwebp**: JPEG XL, better JPEG encoding and WebP (BSD-3-Clause, with Google's Additional IP Rights Grant for patents).
 - **libimagequant** (GPL-3.0-or-later, by Kornel Lesiński and others) and **jpegxl-rs** (GPL-3.0-or-later).
+- **[butteraugli](https://github.com/imazen/butteraugli)** (BSD-3-Clause) and **[fast-ssim2](https://github.com/imazen/fast-ssim2)** (BSD-2-Clause, BSD-3-Clause and MIT), by Imazen: measuring how close a result looks to the original. The first is a Rust port of Butteraugli from Google's libjxl.
 - **zopfli, libdeflater, oxipng** and other Rust crates: see `THIRD_PARTY_LICENSES.html`.
 - **oxvg**, **resvg**, **usvg** and **tiny-skia**: SVG optimising and checking (MIT, Apache-2.0 or BSD-3-Clause).
   oxvg uses lightningcss, cssparser and selectors, which are MPL-2.0.
