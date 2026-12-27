@@ -294,11 +294,10 @@ struct ContentView: View {
             Spacer()
             if let t = store.totals { Text(summary(t)).foregroundStyle(.secondary) }
         } else if let t = store.totals {
-            let saved = t.inBytes > t.outBytes ? t.inBytes - t.outBytes : 0
             Text(summary(t))
             Spacer()
             if t.processed > 0 {
-                Label("Saved \(fmt(saved))", systemImage: "arrow.down.circle.fill").foregroundStyle(.green).monospacedDigit().contentTransition(.numericText())
+                Label("Saved \(fmt(t.saved))\(t.savedPercent)", systemImage: "arrow.down.circle.fill").foregroundStyle(.green).monospacedDigit().contentTransition(.numericText())
                 Text("\(fmt(t.inBytes)) → \(fmt(t.outBytes))").monospacedDigit().foregroundStyle(.secondary)
             }
         } else if store.items.isEmpty {

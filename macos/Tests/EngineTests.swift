@@ -100,6 +100,12 @@ struct OptionsTests {
         #expect(s.has("format") && !s.has("nope"))
     }
 
+    @Test func totalsShowThePercentageSaved() {
+        #expect(Totals(processed: 1, inBytes: 4_200_000, outBytes: 3_100_000).savedPercent == " (26.2%)")
+        #expect(Totals(processed: 1, inBytes: 100, outBytes: 200).savedPercent == "")
+        #expect(Totals().savedPercent == "")
+    }
+
     @Test func simpleChoiceStoredMigrates() {
         for f in [SimpleChoice.Format.keep] + SimpleChoice.targetFormats.map({ .change($0.id) }) {
             for q in SimpleChoice.Quality.allCases {

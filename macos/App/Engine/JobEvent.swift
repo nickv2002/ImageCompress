@@ -53,6 +53,9 @@ struct Contest: Decodable, Equatable, Sendable {
 struct Totals: Equatable, Sendable {
     var processed = 0, skipped = 0, failed = 0
     var inBytes: UInt64 = 0, outBytes: UInt64 = 0
+    var saved: UInt64 { inBytes > outBytes ? inBytes - outBytes : 0 }
+    /// " (26.2%)" to follow the size saved; empty when nothing was saved.
+    var savedPercent: String { saved > 0 ? String(format: " (%.1f%%)", Double(saved) / Double(inBytes) * 100) : "" }
 }
 
 /// Mirrors `compress_core::events::JobEvent` (serde tag "event").
