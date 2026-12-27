@@ -103,5 +103,17 @@
         length="31038214"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.27.1</title>
+      <sparkle:version>2026.12.27.1</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 27 Dec 2026 19:16:29 +0000</pubDate>
+      <description><![CDATA[<p>JPEGs with a quality target now try two encoders and keep the better result, which is slower, and the total at the bottom of the window shows the percent saved.</p><ul><li>Docs: home page no longer says to star a preset; Get started explains the Options pane (button, View menu, ⌥⌘I)</li><li>Docs: new screenshots of Settings → Presets, Settings → Defaults, the Options inspector's changed-for-this-run note and the Format menu's Choose Which Appear…; screenshot TODOs removed (dark mode still to do)</li><li>Docs: dark-mode screenshots for every shot that has a light one (shown when the visitor's system is dark); screenshots retaken and compressed with imgcompress</li><li>Docs: Finder menu and Settings → Finder screenshots in light and dark (the Finder one no longer shows a warning about local build copies)</li><li>Docs: the format comparison charts JPEG made with jpegli and with MozJPEG as separate lines</li><li>JPEGs with a quality target are made with both jpegli and MozJPEG, measured with SSIMULACRA2 and Butteraugli, and the better one is kept (slower: choose one encoder to save time); Before / After shows both results; a job queue starts files by available memory and CPU load, on macOS and Linux; transparent images no longer give oversized JPEGs; `imgcompress score` prints Butteraugli too (scripts should use --json)</li><li>Docs: a page on the two JPEG encoders with test results from 153 images, how files are queued, new Before / After screenshots, and credits for butteraugli and fast-ssim2</li><li>Settings: the Quality rows say Lossless or Fixed quality in a pop-up, instead of a switch that read as if lossless were off, and explain when each is used</li><li>Choosing an action in the Finder menu while ImageCompress is closed opens its window, instead of compressing with nothing on screen</li><li>The total at the bottom of the window also shows the percentage saved</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/ImageCompress/releases/download/v2026.12.27.1/ImageCompress-2026.12.27.1.zip"
+        sparkle:edSignature="irs54RJ/+xuKrEecTazcBaY8HdpO2+w3GNmhp22RDGN+93kge6yi9aJnnJx+CYoo07LSunolX3Trcngn8jKzDQ=="
+        length="31763424"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

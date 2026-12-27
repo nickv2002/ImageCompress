@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.12.27.1 — 2026-12-27
+
+- Docs: home page no longer says to star a preset; Get started explains the Options pane (button, View menu, ⌥⌘I)
+- Docs: new screenshots of Settings → Presets, Settings → Defaults, the Options inspector's changed-for-this-run note and the Format menu's Choose Which Appear…; screenshot TODOs removed (dark mode still to do)
+- Docs: dark-mode screenshots for every shot that has a light one (shown when the visitor's system is dark); screenshots retaken and compressed with imgcompress
+- Docs: Finder menu and Settings → Finder screenshots in light and dark (the Finder one no longer shows a warning about local build copies)
+- Docs: the format comparison charts JPEG made with jpegli and with MozJPEG as separate lines
+- JPEGs with a quality target are made with both jpegli and MozJPEG, measured with SSIMULACRA2 and Butteraugli, and the better one is kept (slower: choose one encoder to save time); Before / After shows both results; a job queue starts files by available memory and CPU load, on macOS and Linux; transparent images no longer give oversized JPEGs; `imgcompress score` prints Butteraugli too (scripts should use --json)
+- Docs: a page on the two JPEG encoders with test results from 153 images, how files are queued, new Before / After screenshots, and credits for butteraugli and fast-ssim2
+- Settings: the Quality rows say Lossless or Fixed quality in a pop-up, instead of a switch that read as if lossless were off, and explain when each is used
+- Choosing an action in the Finder menu while ImageCompress is closed opens its window, instead of compressing with nothing on screen
+- The total at the bottom of the window also shows the percentage saved
+
 ## 2026.12.18.1 — 2026-12-18
 
 - Options pane: no launch animation or late fill-in; options schema is bundled at build time (options-schema.json) instead of read from the CLI at launch; launch focus stays off the inspector's Suffix field
