@@ -77,7 +77,7 @@ default: Keep. Use Default* means the preset chose something else; **Use Default
 every option (*Your default: ... Change in Settings…* where nothing changes it), or on none, choose **Always** or
 **Off** for **Show default hints in the inspector** at the bottom of Settings → Defaults.
 
-{% include shot.html src="options-inspector" w=1186 h=512 alt="The main window with the Options inspector open: Originals changed to Keep for this run, with a note saying what it is otherwise" caption="An option changed for this run says so and what it is otherwise; ↺ puts it back." %}
+{% include shot.html src="options-inspector" w=1260 h=512 alt="The main window with the Options inspector open: Originals changed to Keep for this run, with a note saying what it is otherwise" caption="An option changed for this run says so and what it is otherwise; ↺ puts it back." %}
 
 Your defaults are shared: the Finder menu and the `imgcompress` command use the same file. Presets you made earlier
 keep any option they set, even one equal to the default at the time, so changing a default never changes what such a
