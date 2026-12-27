@@ -51,6 +51,13 @@ struct OptionsSchema: Equatable, Sendable {
     func defaultValue(_ key: String) -> JSONValue? { properties[key]?.defaultValue }
     var defaults: Options { Options(properties.mapValues(\.defaultValue)) }
 
+    /// One `oneOf` branch: a single value with its own description, or a group of values that have none.
+    private static func values(_ branch: JSONValue) -> [String] {
+        guard case .object(let x) = branch else { return [] }
+        if case .array(let e)? = x["enum"] { return e.compactMap(\.stringValue) }
+        return x["const"]?.stringValue.map { [$0] } ?? []
+    }
+
     static func parse(_ data: Data) -> OptionsSchema? {
         guard let root = try? JSONDecoder().decode([String: JSONValue].self, from: data),
               case .object(let props)? = root["properties"] else { return nil }
@@ -65,7 +72,7 @@ struct OptionsSchema: Equatable, Sendable {
                 target = d
             }
             if case .array(let e)? = target["enum"] { enumValues = e.compactMap(\.stringValue) }
-            else if case .array(let one)? = target["oneOf"] { enumValues = one.compactMap { if case .object(let x) = $0 { x["const"]?.stringValue } else { nil } } }
+            else if case .array(let one)? = target["oneOf"] { enumValues = one.flatMap(Self.values) }
             var desc: String?
             if case .string(let s)? = o["description"] { desc = s }
             result.properties[key] = SchemaProperty(key: key, defaultValue: o["default"] ?? .null, description: desc, enumValues: enumValues)

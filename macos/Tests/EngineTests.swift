@@ -86,13 +86,16 @@ struct OptionsTests {
         let json = #"""
         {"properties":{"format":{"$ref":"#/$defs/Format","default":"keep"},
           "metadata":{"$ref":"#/$defs/Metadata","default":"icc"},
+          "jpeg-encoder":{"$ref":"#/$defs/JpegEncoder","default":"auto"},
           "jpeg-quality":{"type":["integer","null"],"default":null,"description":"d"}},
          "$defs":{"Format":{"type":"string","enum":["keep","jpeg"]},
-           "Metadata":{"oneOf":[{"type":"string","const":"none"},{"type":"string","const":"icc"}]}}}
+           "Metadata":{"oneOf":[{"type":"string","const":"none"},{"type":"string","const":"icc"}]},
+           "JpegEncoder":{"oneOf":[{"type":"string","enum":["jpegli","mozjpeg"]},{"type":"string","const":"auto","description":"d"}]}}}
         """#
         let s = try #require(OptionsSchema.parse(Data(json.utf8)))
         #expect(s.properties["format"]?.enumValues == ["keep", "jpeg"])
         #expect(s.properties["metadata"]?.enumValues == ["none", "icc"])
+        #expect(s.properties["jpeg-encoder"]?.enumValues == ["jpegli", "mozjpeg", "auto"])
         #expect(s.defaultValue("jpeg-quality") == .null)
         #expect(s.has("format") && !s.has("nope"))
     }
@@ -374,10 +377,11 @@ struct EngineIntegrationTests {
         let ignored: Set<String> = ["dry-run", "png-zopfli"]   // CLI only
         let missing = Set(schema.properties.keys).subtracting(catalogKeys).subtracting(ignored)
         #expect(missing.isEmpty, "Options without a Settings control: \(missing.sorted())")
-        // Controls with enums must have schema enum values.
+        // Pop-ups need every value the engine takes: one alone means part of the schema was not read.
         for spec in OptionCatalog.all where schema.has(spec.key) {
-            if case .choice = spec.control { #expect(schema.properties[spec.key]?.enumValues?.isEmpty == false, "\(spec.key) has no enum values") }
+            if case .choice = spec.control { #expect((schema.properties[spec.key]?.enumValues ?? []).count > 1, "\(spec.key) is missing values") }
         }
+        #expect(schema.properties["jpeg-encoder"]?.enumValues == ["jpegli", "mozjpeg", "auto"])
     }
 
     /// The schema bundled into the app is the one the embedded CLI prints.

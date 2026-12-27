@@ -52,8 +52,8 @@ enum OptionCatalog {
             .init(key: "strip-previews", title: "Strip embedded previews", hint: "Remove EXIF thumbnails and other embedded previews.", control: .toggle),
         ]),
         PanelSpec(id: "jpeg", title: "JPEG", symbol: "photo", specs: [
-            .init(key: "jpeg-encoder", title: "Encoder", hint: "Automatic makes the file with both and keeps the better result. It takes longer than one encoder. With a fixed quality it uses jpegli.", control: .choice),
-            .init(key: "jpeg-quality", title: "Quality", hint: "Higher is larger and closer to the source. Lossless only re-packs JPEG files; other images converted to JPEG are skipped.", control: .optionalInt(1...100, nullLabel: "Lossless", whenOn: 85)),
+            .init(key: "jpeg-encoder", title: "Encoder", hint: "Automatic tries both and keeps the better result. It takes longer than one encoder, and needs a target score (Visually lossless and Smaller set one). Without a score it uses jpegli.", control: .choice),
+            .init(key: "jpeg-quality", title: "Quality", hint: "Used when there is no target score. Lossless re-packs JPEG files without changing the picture; it can't be used to convert other images to JPEG. Fixed quality encodes every image at the number you choose: higher is larger and closer to the source.", control: .optionalInt(1...100, nullLabel: "Lossless", whenOn: 85)),
             .init(key: "jpeg-progressive", title: "Progressive", hint: "Usually a little smaller; images load in passes.", control: .toggle),
             .init(key: "jpeg-subsampling", title: "Chroma subsampling", hint: "4:2:0 is smallest; 4:4:4 keeps sharp colour edges. Automatic picks whichever suits the quality.", control: .choice),
             .init(key: "jpeg-strategy", title: "Strategy", hint: "Lossless re-pack, re-encode, or whichever is smaller.", control: .choice),
@@ -80,7 +80,7 @@ enum OptionCatalog {
         ]),
         PanelSpec(id: "avif", title: "AVIF", symbol: "sparkle", specs: [
             .init(key: "avif-quality", title: "Quality", hint: "Higher is larger and closer to the source.", control: .int(1...100)),
-            .init(key: "avif-alpha-quality", title: "Alpha quality", hint: "Transparency quality. Same as quality when off.", control: .optionalInt(1...100, nullLabel: "Same as quality", whenOn: 90)),
+            .init(key: "avif-alpha-quality", title: "Alpha quality", hint: "Transparency quality.", control: .optionalInt(1...100, nullLabel: "Same as quality", whenOn: 90)),
             .init(key: "avif-speed", title: "Speed", hint: "Higher is faster and larger. Lower is slower and smaller.", control: .int(0...10)),
             .init(key: "avif-depth", title: "Bit depth", hint: "10-bit reduces banding in gradients.", control: .intChoice([8, 10])),
         ]),

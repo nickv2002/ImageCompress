@@ -228,6 +228,18 @@ struct OptionRow: View {
         }
     }
 
+    /// A switch for options that can be off. Where no number means something else (Lossless), a pop-up names both
+    /// choices: beside a switch that is off, "Lossless" reads as if lossless were off.
+    @ViewBuilder private func onOff(_ nullLabel: String, _ setLabel: String, on: JSONValue) -> some View {
+        let isOn = Binding(get: { !value.isNull }, set: { if $0 == value.isNull { set($0 ? on : .null) } })
+        if nullLabel == "Off" {
+            Toggle("", isOn: isOn).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            if value.isNull { Text(nullLabel).foregroundStyle(.secondary) }
+        } else {
+            Picker("", selection: isOn) { Text(nullLabel).tag(false); Text(setLabel).tag(true) }.labelsHidden().fixedSize()
+        }
+    }
+
     @ViewBuilder private var control: some View {
         switch spec.control {
         case .toggle:
@@ -236,11 +248,8 @@ struct OptionRow: View {
             IntField(value: Binding(get: { value.intValue ?? r.lowerBound }, set: { set(.int($0)) }), range: r)
         case .optionalInt(let r, let nullLabel, let whenOn):
             HStack(spacing: 8) {
-                Toggle("", isOn: Binding(get: { !value.isNull }, set: { set($0 ? .int(whenOn) : .null) }))
-                    .toggleStyle(.switch).labelsHidden().controlSize(.small)
-                if value.isNull {
-                    Text(nullLabel).foregroundStyle(.secondary)
-                } else {
+                onOff(nullLabel, "Fixed quality", on: .int(whenOn))
+                if !value.isNull {
                     IntField(value: Binding(get: { value.intValue ?? whenOn }, set: { set(.int($0)) }), range: r)
                 }
                 Spacer(minLength: 0)
@@ -248,14 +257,11 @@ struct OptionRow: View {
         case .range(let r, let nullLabel):
             let pair: [Int] = { if case .array(let a) = value, a.count == 2 { return a.compactMap(\.intValue) } else { return [] } }()
             HStack(spacing: 8) {
-                Toggle("", isOn: Binding(get: { !value.isNull }, set: { set($0 ? .array([.int(65), .int(85)]) : .null) }))
-                    .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                onOff(nullLabel, "Quality range", on: .array([.int(65), .int(85)]))
                 if pair.count == 2 {
                     IntField(value: Binding(get: { pair[0] }, set: { set(.array([.int(min($0, pair[1])), .int(pair[1])])) }), range: r, width: 100)
                     Text("to")
                     IntField(value: Binding(get: { pair[1] }, set: { set(.array([.int(pair[0]), .int(max($0, pair[0]))])) }), range: r, width: 100)
-                } else {
-                    Text(nullLabel).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
