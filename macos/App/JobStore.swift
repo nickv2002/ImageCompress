@@ -17,6 +17,8 @@ struct JobItem: Identifiable, Equatable {
     var trace: [TraceEntry] = []
     /// The engine's remark about this result (e.g. why a PNG got no colour palette).
     var note: String?
+    /// Both JPEG encoders' results, when both were tried.
+    var contest: Contest?
     var name: String { (path as NSString).lastPathComponent }
     var url: URL { URL(fileURLWithPath: path) }
     var savings: Double? {
@@ -442,9 +444,9 @@ final class JobStore {
         case .queued(let n): progressTotal = max(progressTotal, n)
         case .started(let p): items[index(for: p)].status = .running("Starting")
         case .stage(let p, let s): items[index(for: p)].status = .running(s)
-        case .finished(let p, let out, let i, let o, _, let trace, let undo, let note):
+        case .finished(let p, let out, let i, let o, _, let trace, let undo, let note, let contest):
             let n = index(for: p)
-            items[n].status = .done; items[n].inBytes = i; items[n].outBytes = o; items[n].output = out; items[n].trace = trace; items[n].note = note
+            items[n].status = .done; items[n].inBytes = i; items[n].outBytes = o; items[n].output = out; items[n].trace = trace; items[n].note = note; items[n].contest = contest
             items[n].madeWith = runOptions
             runOutputs.append(URL(fileURLWithPath: out))
             if let undo {

@@ -290,15 +290,24 @@ pub fn decode(data: &[u8]) -> CResult<Decoded> {
     Ok(out)
 }
 
-/// True when the codestream declares an animation (jxl-rs basic info).
+/// True when the codestream declares an animation.
 pub fn is_animated(data: &[u8]) -> bool {
+    basic_info(data, |b| b.animation.is_some()).unwrap_or(false)
+}
+
+/// Width and height from the start of a file.
+pub fn dimensions(data: &[u8]) -> Option<(u32, u32)> {
+    basic_info(data, |b| (b.size.0 as u32, b.size.1 as u32))
+}
+
+fn basic_info<T>(data: &[u8], get: impl Fn(&jxl::api::JxlBasicInfo) -> T) -> Option<T> {
     use jxl::api::{Event, JxlDecoder, JxlDecoderOptions};
     let mut dec = JxlDecoder::new(JxlDecoderOptions::default());
     let mut input: &[u8] = data;
     loop {
         match dec.process(&mut input, None, None) {
-            Ok(Event::BasicInfo) => return dec.basic_info().is_some_and(|b| b.animation.is_some()),
-            Ok(Event::NeedMoreInput { .. }) | Err(_) => return false,
+            Ok(Event::BasicInfo) => return dec.basic_info().map(get),
+            Ok(Event::NeedMoreInput { .. }) | Err(_) => return None,
             Ok(_) => {}
         }
     }

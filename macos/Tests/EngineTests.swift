@@ -41,6 +41,16 @@ struct EventTests {
         #expect(JobEvent.parse(line: "not json") == nil)
     }
 
+    @Test func parsesBothEncodersResults() throws {
+        let line = #"{"event":"finished","path":"/a.jpg","output":"/a.jpg","in_bytes":1000,"out_bytes":400,"encoder":"jpegli","trace":[],"contest":{"sampled":false,"entries":[{"encoder":"jpegli","kept":true,"bytes":400,"score":88.4,"butteraugli":0.52,"quality":89,"subsampling":"444"},{"encoder":"mozjpeg","kept":false,"bytes":440,"score":88.2,"butteraugli":0.6,"quality":90,"subsampling":"420"}]}}"#
+        guard case .finished(_, _, _, _, _, _, _, _, let contest?)? = JobEvent.parse(line: line) else { Issue.record("no contest"); return }
+        #expect(contest.kept?.encoder == "jpegli" && contest.other?.title == "MozJPEG")
+        #expect(contest.otherSize == "10% larger")
+        let o = Contest.options(for: try #require(contest.other), from: Options(["target-quality": .int(88), "max-dimension": .int(500)]))
+        #expect(o["target-quality"] == .null && o.string("jpeg-encoder") == "mozjpeg" && o.int("jpeg-quality") == 90)
+        #expect(o.string("jpeg-subsampling") == "420" && o.int("max-dimension") == 500)
+    }
+
     @Test func splitsPartialLines() {
         var s = LineSplitter()
         #expect(s.feed(Data("{\"a\":".utf8)).isEmpty)
@@ -415,7 +425,7 @@ struct EngineIntegrationTests {
         var finished: UInt64?
         var sawTotals = false
         for try await e in runner.run(paths: [file.path], options: Options(["history": .bool(false), "originals": .string("keep")])) {
-            if case .finished(_, _, _, let o, _, _, _, _) = e { finished = o }
+            if case .finished(_, _, _, let o, _, _, _, _, _) = e { finished = o }
             if case .totals = e { sawTotals = true }
         }
         #expect(sawTotals)
@@ -566,7 +576,7 @@ struct UndoStoreTests {
         let lossy = Options(["history": .bool(false), "originals": .string("keep"), "png-quantize": .array([.int(40), .int(60)])])
         var row = JobItem(path: file.path, isDirectory: false)
         for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: lossy, backupDir: undo.backupDir) {
-            guard case .finished(let p, let out, let i, let o, _, _, let info?, _) = e else { continue }
+            guard case .finished(let p, let out, let i, let o, _, _, let info?, _, _) = e else { continue }
             let entry = UndoEntry(name: row.name, inBytes: i, outBytes: o, undo: info, source: p)
             undo.add(entry)
             row.status = .done; row.inBytes = i; row.outBytes = o; row.output = out; row.undoEntry = entry
@@ -589,7 +599,7 @@ struct UndoStoreTests {
         // the next run measures against the original
         var inBytes: UInt64?
         for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: Options(["history": .bool(false), "originals": .string("keep")]), backupDir: undo.backupDir) {
-            if case .finished(_, _, let i, _, _, _, _, _) = e { inBytes = i }
+            if case .finished(_, _, let i, _, _, _, _, _, _) = e { inBytes = i }
         }
         #expect(inBytes == UInt64(original.count))
     }
@@ -629,7 +639,7 @@ struct UndoStoreTests {
         #expect(store.redoOffer == [row.id])
         var kept: (UInt64, UInt64)?
         for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: store.effectiveOptions, backupDir: nil) {
-            if case .finished(_, _, let i, let o, _, _, _, _) = e { kept = (i, o) }
+            if case .finished(_, _, let i, let o, _, _, _, _, _) = e { kept = (i, o) }
         }
         let (i, o) = try #require(kept)
         #expect(o > i)
@@ -658,7 +668,7 @@ struct UndoStoreTests {
         let made = store.effectiveOptions
         var row = JobItem(path: file.path, isDirectory: false)
         for try await e in EngineRunner(executable: cliBinary).run(paths: [file.path], options: made, backupDir: undo.backupDir) {
-            guard case .finished(let p, let out, let i, let o, _, _, let info?, _) = e else { continue }
+            guard case .finished(let p, let out, let i, let o, _, _, let info?, _, _) = e else { continue }
             let entry = UndoEntry(name: row.name, inBytes: i, outBytes: o, undo: info, source: p)
             undo.add(entry)
             row.status = .done; row.inBytes = i; row.outBytes = o; row.output = out; row.undoEntry = entry

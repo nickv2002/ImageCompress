@@ -20,7 +20,19 @@ struct CompareView: View {
         var id: Self { self }
     }
 
+    /// Which two pictures are shown when both JPEG encoders were tried.
+    enum Pair: Hashable { case kept, other, encoders }
+
     @AppStorage("compareMode") private var mode: Mode = .slider
+    @State private var contest: Contest?
+    @State private var pair: Pair = .kept
+    @State private var shownPair: Pair = .kept
+    @State private var originalURL: URL?
+    @State private var keptURL: URL?
+    /// The other encoder's file, made again when it is first looked at (the engine keeps only the better one).
+    @State private var otherURL: URL?
+    @State private var makingOther = false
+    @State private var otherError: String?
     @State private var before: CGImage?
     @State private var after: CGImage?
     @State private var diff: CGImage?
@@ -29,6 +41,7 @@ struct CompareView: View {
     /// The result shown was encoded just now, not read from disk.
     @State private var previewed = false
     @State private var score: Double?
+    @State private var butteraugli: Double?
     @State private var scoring = false
     /// Why there is no score (the result was resized, or the engine could not read a file).
     @State private var scoreNote: String?
@@ -53,6 +66,7 @@ struct CompareView: View {
     var body: some View {
         VStack(spacing: 0) {
             controls.padding(.horizontal).padding(.vertical, 8)
+            if let contest, before != nil { contestBar(contest).padding(.horizontal).padding(.bottom, 8) }
             Divider()
             ZStack {
                 if before != nil, after != nil {
@@ -79,27 +93,63 @@ struct CompareView: View {
 
     private func load() async {
         if let (b, a) = Self.onDisk(item) {
+            contest = item.contest
+            originalURL = b; keptURL = a
             await show(before: b, after: a)
             return
         }
         previewed = true
         do {
             let r = try await Preview.render(file: item.url, options: options)
+            contest = r.contest
+            originalURL = item.url; keptURL = r.output
             await show(before: item.url, after: r.output)
         } catch { self.error = error.localizedDescription }
     }
 
+    /// Shows the pair the user picked, making the other encoder's file first if needed.
+    private func showPair() async {
+        guard let contest, let originalURL, let keptURL else { return }
+        otherError = nil
+        if pair != .kept, otherURL == nil, let e = contest.other {
+            makingOther = true
+            defer { makingOther = false }
+            do {
+                let o = Contest.options(for: e, from: previewed ? options : item.madeWith ?? options)
+                otherURL = try await Preview.render(file: originalURL, options: o).output
+            } catch { if !Task.isCancelled { otherError = error.localizedDescription; pair = .kept }; return }
+        }
+        guard !Task.isCancelled else { return }
+        switch pair {
+        case .kept: await show(before: originalURL, after: keptURL)
+        case .other: if let otherURL { await show(before: originalURL, after: otherURL) }
+        case .encoders:
+            guard let otherURL else { return }
+            let keptFirst = contest.entries.first?.kept == true
+            await show(before: keptFirst ? keptURL : otherURL, after: keptFirst ? otherURL : keptURL)
+        }
+    }
+
     private func show(before b: URL, after a: URL) async {
         let (ib, ia) = await Task.detached { (Self.decode(b), Self.decode(a)) }.value
+        guard !Task.isCancelled else { return }
         guard let ib, let ia else { error = "The images could not be displayed."; return }
         before = ib; after = ia
         beforeBytes = Preview.size(b); afterBytes = Preview.size(a)
-        diff = await Task.detached { Self.difference(ib, ia) }.value
+        score = nil; butteraugli = nil; scoreNote = nil; diff = nil
+        let d = await Task.detached { Self.difference(ib, ia) }.value
+        guard !Task.isCancelled else { return }
+        diff = d
+        guard pair != .encoders else { return }   // both are scored against the original, in the bar above
         scoring = true
+        defer { scoring = false }
         let r = await CLI.exec(["score", b.path, a.path, "--json"])
-        scoring = false
+        guard !Task.isCancelled else { return }
         if r.ok, let d = r.text.data(using: .utf8),
-           let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { score = obj["score"] as? Double }
+           let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+            score = obj["score"] as? Double
+            butteraugli = obj["butteraugli"] as? Double
+        }
         else if r.stderr.contains("different sizes") { scoreNote = "No similarity score: the result was resized" }
         else if !r.stderr.contains("unrecognized subcommand") { scoreNote = "No similarity score for this file" }
     }
@@ -211,8 +261,8 @@ struct CompareView: View {
                 case .slider: sliderView(v)
                 case .sideBySide:
                     HStack(spacing: 1) {
-                        single(before, pane(v), label: "Original")
-                        single(after, pane(v), label: "Compressed")
+                        single(before, pane(v), label: leftName)
+                        single(after, pane(v), label: rightName)
                     }
                 case .difference: single(diff, v, label: "Difference, brightened \(Int(Self.diffGain))×: black is identical")
                 }
@@ -263,8 +313,8 @@ struct CompareView: View {
         .coordinateSpace(.named("canvas"))
         .gesture(drag(v, movesSplit: true))
         .simultaneousGesture(doubleClick(v))
-        .overlay(alignment: .bottomLeading) { tag("Original") }
-        .overlay(alignment: .bottomTrailing) { tag("Compressed") }
+        .overlay(alignment: .bottomLeading) { tag(leftName) }
+        .overlay(alignment: .bottomTrailing) { tag(rightName) }
     }
 
     private func handle(_ v: CGSize) -> some View {
@@ -286,7 +336,7 @@ struct CompareView: View {
         })
         .accessibilityElement()
         .accessibilityLabel("Divider")
-        .accessibilityValue("\(Int(split * 100)) percent original")
+        .accessibilityValue("\(Int(split * 100)) percent \(leftName)")
         .accessibilityAdjustableAction { dir in
             split = min(max(split + (dir == .increment ? 0.05 : -0.05), 0), 1)
         }
@@ -392,6 +442,50 @@ struct CompareView: View {
         .disabled(before == nil)
     }
 
+    private var leftName: String { pair == .encoders ? contest?.entries.first?.title ?? "Original" : "Original" }
+    private var rightName: String {
+        switch pair {
+        case .kept: contest?.kept?.title ?? "Compressed"
+        case .other: contest?.other?.title ?? "Compressed"
+        case .encoders: contest?.entries.last?.title ?? "Compressed"
+        }
+    }
+
+    /// Both encoders' results, and which pictures to look at.
+    private func contestBar(_ c: Contest) -> some View {
+        HStack(spacing: 18) {
+            Picker("Compare", selection: $pair) {
+                ForEach(c.entries, id: \.encoder) { Text("Original | \($0.title)").tag($0.kept ? Pair.kept : .other) }
+                Text("jpegli | MozJPEG").tag(Pair.encoders)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .help("Which two pictures to compare")
+            if makingOther { ProgressView().controlSize(.small) }
+            if let otherError { Text(otherError).font(.caption).foregroundStyle(.red).lineLimit(2) }
+            Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { ForEach(c.entries, id: \.encoder) { result($0, c, words: true) } }
+                HStack(spacing: 18) { ForEach(c.entries, id: \.encoder) { result($0, c, words: false) } }
+            }
+        }
+        .task(id: pair) { if pair != shownPair { shownPair = pair; await showPair() } }
+    }
+
+    private func result(_ e: Contest.Entry, _ c: Contest, words: Bool) -> some View {
+        let size = c.sampled ? (e.kept ? "on samples" : c.otherSize ?? "") : fmt(e.bytes)
+        return VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(e.title).fontWeight(e.kept ? .semibold : .regular)
+                if e.kept { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Kept") }
+            }
+            Text("\(size) · \(words ? "similarity " : "")\(String(format: "%.1f", e.score)) · \(words ? "Butteraugli " : "")\(String(format: "%.2f", e.butteraugli))")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .fixedSize()
+        .help("\(c.sampled ? "Measured on sample tiles, because this is a big image: size" : "File size"), then similarity (SSIMULACRA2, 100 is identical), "
+              + "then Butteraugli (0 is identical). Both encoders were tried and the best balance of the three was kept.")
+    }
+
     private var footer: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
@@ -402,14 +496,16 @@ struct CompareView: View {
             scoreView
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
         }
+        .frame(minHeight: 48)   // as tall as the score, so the picture stays put while that is worked out
     }
 
     private var sizesText: String {
         let what = previewed ? (Self.replacedInPlace(item) ? "Current file" : "Original") : "Original"
+        if pair == .encoders, let b = beforeBytes, let a = afterBytes { return "\(leftName) \(fmt(b)), \(rightName) \(fmt(a))" }
         var s = "\(what) \(beforeBytes.map(fmt) ?? fmt(Preview.size(item.url)))"
         if let b = beforeBytes, let a = afterBytes {
             let pct = b > 0 ? (1 - Double(a) / Double(b)) * 100 : 0
-            s += " → \(previewed ? "preview" : "result") \(fmt(a)) (\(String(format: "%.1f", pct))% smaller)"
+            s += " → \(pair == .other ? rightName : previewed ? "preview" : "result") \(fmt(a)) (\(String(format: "%.1f", pct))% smaller)"
         }
         if previewed && Self.replacedInPlace(item) { s += ". The original is gone, so this re-encodes the current file with today's settings." }
         return s
@@ -422,11 +518,16 @@ struct CompareView: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(v.text)
                     Text("Similarity \(String(format: "%.1f", score)) of 100").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    if let butteraugli {
+                        Text("Butteraugli \(String(format: "%.2f", butteraugli)), lower is closer").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
                 }
             } icon: { Image(systemName: v.symbol).foregroundStyle(v.color) }
             .help("SSIMULACRA2, a measure of how different the two look to a person: 100 is identical, 88 and up "
                   + "can't be told apart at normal viewing (the Visually lossless target), around 70 shows small "
-                  + "differences up close (the Smaller target), and below 50 the difference is easy to see.")
+                  + "differences up close (the Smaller target), and below 50 the difference is easy to see.\n\n"
+                  + "Butteraugli is a second measure of the same thing: 0 is identical and lower is closer. "
+                  + "Typical JPEGs are about 0.5 at Visually lossless and 1.5 at Smaller.")
         } else if let scoreNote {
             Text(scoreNote).font(.caption).foregroundStyle(.secondary)
         } else if scoring {

@@ -1,7 +1,7 @@
 //! Format conversion: generic decode (any supported input -> RGBA8 + ICC, orientation applied) and
 //! encode to jpeg / png / webp / avif / jxl / heic.
 use crate::options::{Format, JpegEncoder, Metadata, Options};
-use crate::pixels::{err, CResult, Decoded, Rgba};
+use crate::pixels::{err, over, CResult, Decoded, Rgba};
 use crate::{avif_codec, jpeg_codec, jxl_codec, png_codec, webp_codec};
 use image::ImageDecoder;
 use std::io::Cursor;
@@ -60,8 +60,11 @@ impl Fmt {
     }
 }
 
+/// A finished encode: the file, the encoder's name, and both contestants if two encoders competed for it.
+pub type Encoded = (Vec<u8>, String, Option<crate::events::Contest>);
+
 pub enum Conv {
-    Done(Vec<u8>, String),
+    Done(Vec<u8>, String, Option<crate::events::Contest>),
     Skip(String),
 }
 
@@ -109,15 +112,11 @@ pub fn decode_any(data: &[u8], fmt: Fmt) -> CResult<Decoded> {
     }
 }
 
+/// What transparency becomes in a format without alpha (JPEG): white. The quality search must score against the same.
+pub const NO_ALPHA_BACKDROP: u8 = 255;
+
 fn flatten_rgb(im: &Rgba) -> Vec<u8> {
-    // composite onto white for formats without alpha
-    im.px
-        .chunks_exact(4)
-        .flat_map(|p| {
-            let a = p[3] as u32;
-            [0, 1, 2].map(|i| ((p[i] as u32 * a + 255 * (255 - a) + 127) / 255) as u8)
-        })
-        .collect()
+    im.px.chunks_exact(4).flat_map(|p| over(p, NO_ALPHA_BACKDROP)).collect()
 }
 
 fn encode_png(d: &Decoded, o: &Options, keep_icc: bool) -> CResult<(Vec<u8>, String)> {
@@ -152,18 +151,18 @@ fn encode_png(d: &Decoded, o: &Options, keep_icc: bool) -> CResult<(Vec<u8>, Str
 
 /// Encode decoded pixels to `target`. With `target_quality` set (and a lossy-capable target) this runs
 /// the perceptual quality search; otherwise a fixed-quality encode.
-pub fn encode(d: &Decoded, target: Fmt, o: &Options, stage: &dyn Fn(&str)) -> CResult<(Vec<u8>, String)> {
+pub fn encode(d: &Decoded, target: Fmt, o: &Options, stage: &dyn Fn(&str)) -> CResult<Encoded> {
     if let Some(r) = crate::quality_search::try_search(d, target, o, stage)? {
         return Ok(r);
     }
-    encode_fixed(d, target, o, stage)
+    encode_fixed(d, target, o, stage).map(|(b, n)| (b, n, None))
 }
 
 /// Encode for a conversion. When the source is a lossless raster (PNG/TIFF) and the target has a true
 /// lossless mode (JXL, WebP), a lossy encode that comes out larger than the target's own lossless
 /// encode is replaced by it: flat art compresses better losslessly, and it keeps every pixel.
-fn encode_best(d: &Decoded, src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&str)) -> CResult<(Vec<u8>, String)> {
-    let (b, n) = encode(d, target, o, stage)?;
+fn encode_best(d: &Decoded, src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&str)) -> CResult<Encoded> {
+    let (b, n, contest) = encode(d, target, o, stage)?;
     let lossy_used = o.target_quality.is_some()
         || (target == Fmt::Jxl && o.jxl_quality.is_some())
         || (target == Fmt::Webp && o.webp_quality.is_some());
@@ -174,11 +173,11 @@ fn encode_best(d: &Decoded, src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&
         lo.webp_quality = None;
         if let Ok((lb, ln)) = encode_fixed(d, target, &lo, stage) {
             if lb.len() <= b.len() {
-                return Ok((lb, ln));
+                return Ok((lb, ln, None));
             }
         }
     }
-    Ok((b, n))
+    Ok((b, n, contest))
 }
 
 /// Decode-side preparation shared by the conversion paths: optional sRGB conversion, then resize.
@@ -203,19 +202,14 @@ pub fn encode_fixed(d: &Decoded, target: Fmt, o: &Options, stage: &dyn Fn(&str))
         Fmt::Jpeg => {
             let rgb = flatten_rgb(im);
             let q = o.jpeg_quality.unwrap_or(DEFAULT_JPEG_QUALITY);
-            let pick = |auto: jpeg_codec::Subsampling| match o.jpeg_subsampling {
-                crate::options::Subsampling::Auto => auto,
-                crate::options::Subsampling::S444 => jpeg_codec::Subsampling::S444,
-                crate::options::Subsampling::S422 => jpeg_codec::Subsampling::S422,
-                crate::options::Subsampling::S420 => jpeg_codec::Subsampling::S420,
-            };
+            let subsampling = crate::jpeg_pipeline::subsampling(o, q);
             match o.jpeg_encoder {
-                JpegEncoder::Jpegli => {
+                JpegEncoder::Jpegli | JpegEncoder::Auto => {
                     let b = jpeg_codec::encode_rgb8_jpegli(&rgb, im.w, im.h, &jpeg_codec::JpegliOpts {
                         distance: crate::jpeg_pipeline::quality_to_distance(q),
                         quality: Some(q),
                         progressive_level: if o.jpeg_progressive { 2 } else { 0 },
-                        subsampling: pick(jpeg_codec::Subsampling::S444),
+                        subsampling,
                         icc,
                     }).map_err(err)?;
                     Ok((b, "jpegli".into()))
@@ -224,7 +218,7 @@ pub fn encode_fixed(d: &Decoded, target: Fmt, o: &Options, stage: &dyn Fn(&str))
                     let b = jpeg_codec::encode_rgb8(&rgb, im.w, im.h, &jpeg_codec::LossyOpts {
                         quality: q,
                         progressive: o.jpeg_progressive,
-                        subsampling: pick(if q >= 90 { jpeg_codec::Subsampling::S444 } else { jpeg_codec::Subsampling::S420 }),
+                        subsampling,
                         icc,
                         ..Default::default()
                     }).map_err(err)?;
@@ -319,7 +313,7 @@ pub fn convert(data: &[u8], src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&
         stage("jxl-transcode");
         if let Ok(b) = jxl_codec::transcode_jpeg(data, o.jxl_effort as u32) {
             if jxl_codec::reconstruct_jpeg(&b).is_ok_and(|r| r == data) {
-                return Ok(Conv::Done(b, "libjxl-jpeg-transcode".into()));
+                return Ok(Conv::Done(b, "libjxl-jpeg-transcode".into(), None));
             }
         }
         // fall through to a pixel (lossless) encode if the JPEG can't be transcoded
@@ -333,7 +327,7 @@ pub fn convert(data: &[u8], src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&
         let r = crate::heic_tools::encode_16bit_source(data, f, o)?;
         if let Some((b, n)) = r {
             stage("encode");
-            return Ok(Conv::Done(b, n));
+            return Ok(Conv::Done(b, n, None));
         }
     }
     // Stills only: animated inputs are routed by the pipeline (`anim`), never decoded to one frame here.
@@ -343,11 +337,11 @@ pub fn convert(data: &[u8], src: Fmt, target: Fmt, o: &Options, stage: &dyn Fn(&
     if src == Fmt::Avif {
         let (d, _) = avif_codec::decode(data)?;
         let d = prepare(d, o)?;
-        let (b, n) = encode_best(&d, src, target, o, stage)?;
-        return Ok(Conv::Done(b, n));
+        let (b, n, contest) = encode_best(&d, src, target, o, stage)?;
+        return Ok(Conv::Done(b, n, contest));
     }
     stage("decode");
     let d = prepare(decode_any(data, src)?, o)?;
-    let (b, n) = encode_best(&d, src, target, o, stage)?;
-    Ok(Conv::Done(b, n))
+    let (b, n, contest) = encode_best(&d, src, target, o, stage)?;
+    Ok(Conv::Done(b, n, contest))
 }

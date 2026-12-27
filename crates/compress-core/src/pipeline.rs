@@ -1,17 +1,18 @@
 use crate::convert::{self, Conv, Fmt};
 use crate::discover::{discover, ext_of};
-use crate::events::JobEvent;
+use crate::events::{Contest, JobEvent};
 use crate::options::{Options, Originals, ReplaceIf};
 use crate::outputs::{self, Plan};
 use crate::png_codec;
-use rayon::prelude::*;
+use crate::queue;
 use crate::undo::{self, Undo};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::cell::RefCell;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub struct Outcome {
     pub processed: usize,
@@ -20,7 +21,7 @@ pub struct Outcome {
 }
 
 enum Res {
-    Done { output: PathBuf, in_b: u64, out_b: u64, encoder: String, trace: Vec<(String, u64)>, undo: Option<Undo>, note: Option<String> },
+    Done { output: PathBuf, in_b: u64, out_b: u64, encoder: String, trace: Vec<(String, u64)>, undo: Option<Undo>, note: Option<String>, contest: Option<Contest> },
     Skip(String),
 }
 
@@ -29,35 +30,33 @@ pub fn run(paths: &[PathBuf], o: &Options, cancel: &AtomicBool, emit: &(dyn Fn(J
     let files = discover(paths, o);
     emit(JobEvent::Queued { files: files.len() });
     let plan = Plan::build(&files, o);
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(o.jobs).build().expect("pool");
-    let budget = codec_budget(ncpu(), pool.current_num_threads(), files.len());
     let tot = Mutex::new((0usize, 0usize, 0usize, 0u64, 0u64));
-    pool.install(|| {
-        files.par_iter().for_each(|p| {
-            if cancel.load(Ordering::Relaxed) {
-                return;
+    let sharing = Arc::new(AtomicUsize::new(1));
+    let mut machine = crate::machine::Machine::default();
+    // A decoder that panics on a broken file: `process` meets the same file again and reports it.
+    let need = |i: usize| catch_unwind(AssertUnwindSafe(|| crate::cost::estimate(&files[i], o))).unwrap_or_default();
+    queue::run(files.len(), o.jobs, ncpu(), cancel, &sharing, &mut || machine.read(), &need, &|i| {
+        let p = &files[i];
+        SHARING.set(Some(sharing.clone()));
+        emit(JobEvent::Started { path: p.clone() });
+        let r = catch_unwind(AssertUnwindSafe(|| process(p, o, &plan, emit))).unwrap_or_else(|e| Err(panic_message(e)));
+        let mut t = tot.lock().unwrap();
+        match r {
+            Ok(Res::Done { output, in_b, out_b, encoder, trace, undo, note, contest }) => {
+                t.0 += 1;
+                t.3 += in_b;
+                t.4 += out_b;
+                emit(JobEvent::Finished { path: p.clone(), output, in_bytes: in_b, out_bytes: out_b, encoder, trace, undo, note, contest });
             }
-            let _codec_threads = CodecThreads::set(budget);
-            emit(JobEvent::Started { path: p.clone() });
-            let r = process(p, o, &plan, emit);
-            let mut t = tot.lock().unwrap();
-            match r {
-                Ok(Res::Done { output, in_b, out_b, encoder, trace, undo, note }) => {
-                    t.0 += 1;
-                    t.3 += in_b;
-                    t.4 += out_b;
-                    emit(JobEvent::Finished { path: p.clone(), output, in_bytes: in_b, out_bytes: out_b, encoder, trace, undo, note });
-                }
-                Ok(Res::Skip(reason)) => {
-                    t.1 += 1;
-                    emit(JobEvent::Skipped { path: p.clone(), reason });
-                }
-                Err(error) => {
-                    t.2 += 1;
-                    emit(JobEvent::Failed { path: p.clone(), error });
-                }
+            Ok(Res::Skip(reason)) => {
+                t.1 += 1;
+                emit(JobEvent::Skipped { path: p.clone(), reason });
             }
-        })
+            Err(error) => {
+                t.2 += 1;
+                emit(JobEvent::Failed { path: p.clone(), error });
+            }
+        }
     });
     let t = tot.into_inner().unwrap();
     emit(JobEvent::Totals { processed: t.0, skipped: t.1, failed: t.2, in_bytes: t.3, out_bytes: t.4 });
@@ -65,43 +64,30 @@ pub fn run(paths: &[PathBuf], o: &Options, cancel: &AtomicBool, emit: &(dyn Fn(J
 }
 
 thread_local! {
-    /// Threads one multi-threaded codec instance (libaom/dav1d, libjxl) may start on this thread; 0 = not set.
-    static CODEC_THREADS: Cell<usize> = const { Cell::new(0) };
+    /// On a thread that is compressing a file: how many files share the CPUs right now (kept by `queue::run`).
+    static SHARING: RefCell<Option<Arc<AtomicUsize>>> = const { RefCell::new(None) };
+}
+
+fn panic_message(e: Box<dyn std::any::Any + Send>) -> String {
+    let why = e.downcast_ref::<String>().map(String::as_str).or_else(|| e.downcast_ref::<&str>().copied());
+    format!("internal error: {}", why.unwrap_or("panic"))
 }
 
 fn ncpu() -> usize {
     std::thread::available_parallelism().map_or(4, |n| n.get())
 }
 
-/// Threads for each codec instance when `files` files run on `workers` workers sharing `ncpu` CPUs: the CPUs split
-/// among the files that actually run at once. Codec pools of ncpu threads per file oversubscribe a batch
-/// (jobs x ncpu threads), which costs 10-20% on SMT x86; a lone file still gets every CPU.
-pub fn codec_budget(ncpu: usize, workers: usize, files: usize) -> usize {
-    (ncpu / workers.min(files).max(1)).max(1)
+/// Threads for each codec instance when `files` files run at once: the CPUs split among them. Codec pools of ncpu
+/// threads per file oversubscribe a batch, which costs 10-20% on SMT x86; a lone file still gets every CPU.
+fn codec_budget(ncpu: usize, files: usize) -> usize {
+    (ncpu / files.max(1)).max(1)
 }
 
-/// The codec thread budget for work on this thread: the running file's share inside `run`, all CPUs elsewhere.
+/// The threads a codec (libaom/dav1d, libjxl) started on this thread may use: the running file's share inside `run`, which
+/// grows as other files finish, and all CPUs elsewhere.
 pub(crate) fn codec_threads() -> usize {
-    match CODEC_THREADS.with(Cell::get) {
-        0 => ncpu(),
-        n => n,
-    }
-}
-
-/// Sets this thread's codec budget for one file and restores the previous value on drop (rayon may run another
-/// file's task on this thread while it waits inside oxipng/imagequant).
-struct CodecThreads(usize);
-
-impl CodecThreads {
-    fn set(n: usize) -> Self {
-        CodecThreads(CODEC_THREADS.with(|c| c.replace(n)))
-    }
-}
-
-impl Drop for CodecThreads {
-    fn drop(&mut self) {
-        CODEC_THREADS.with(|c| c.set(self.0));
-    }
+    let files = SHARING.with_borrow(|s| s.as_ref().map_or(1, |n| n.load(Ordering::Relaxed)));
+    codec_budget(ncpu(), files)
 }
 
 fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync)) -> Result<Res, String> {
@@ -137,6 +123,7 @@ fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync))
     let frames_in = src_fmt.map_or(1, |f| crate::anim::frame_count(&data, f));
     let mut animated_native = false;
     let mut anim = None;
+    let mut contest = None;
     if frames_in > 1 {
         match crate::anim::route(&data, src_fmt.unwrap(), o, &stage)? {
             crate::anim::Route::Skip(r) => return Ok(Res::Skip(r)),
@@ -165,7 +152,8 @@ fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync))
             }
         }
         match convert::convert(&data, s, t, o, &stage)? {
-            Conv::Done(b, n) => {
+            Conv::Done(b, n, c) => {
+                contest = c;
                 trace.push((n.clone(), b.len() as u64));
                 (b, n)
             }
@@ -227,7 +215,12 @@ fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync))
         }
     };
     let reencoded = converting || o.jpeg_quality.is_some();
+    let encoded = bytes.len() as u64;
     let bytes = crate::extras::finalize(&data, bytes, src_fmt, &out_ext, o, reencoded);
+    if let Some(c) = contest.as_mut().filter(|c| !c.sampled) {
+        // The metadata just added (or dropped) is the same for either file, and part of its size.
+        c.entries.iter_mut().for_each(|e| e.bytes = (e.bytes + bytes.len() as u64).saturating_sub(encoded));
+    }
     let format_changed = Fmt::from_ext(&out_ext) != src_fmt;
     if !size_ok(o.replace_if, bytes.len() as u64, in_b, format_changed) {
         return Ok(Res::Skip("not smaller".into()));
@@ -251,7 +244,7 @@ fn process(p: &Path, o: &Options, plan: &Plan, emit: &(dyn Fn(JobEvent) + Sync))
     let (out_path, undo) = commit(p, &bytes, o, &out_ext, plan)?;
     // the palette was asked for but could not reach its quality floor (photos): the PNG is lossless instead
     let note = (o.png_quantize.is_some() && out_ext == "png" && encoder == "oxipng" && frames_in <= 1).then(|| PNG_NO_PALETTE.to_string());
-    Ok(Res::Done { output: out_path, in_b, out_b: bytes.len() as u64, encoder, trace, undo, note })
+    Ok(Res::Done { output: out_path, in_b, out_b: bytes.len() as u64, encoder, trace, undo, note, contest })
 }
 
 /// Note on a PNG that was written lossless because a colour palette would have changed it visibly.
@@ -413,32 +406,36 @@ mod tests {
     use std::io::Write;
 
     #[test]
-    fn codec_budget_splits_cpus_among_running_files() {
-        assert_eq!(codec_budget(8, 8, 16), 1); // full batch: one thread per file
-        assert_eq!(codec_budget(16, 16, 16), 1);
-        assert_eq!(codec_budget(16, 8, 16), 2); // --jobs 8 on 16 CPUs
-        assert_eq!(codec_budget(8, 4, 4), 2); // divides by files running, not by CPUs
-        assert_eq!(codec_budget(8, 8, 4), 2); // fewer files than workers
-        assert_eq!(codec_budget(16, 16, 1), 16); // a lone file (preview) gets every CPU
-        assert_eq!(codec_budget(8, 16, 16), 1); // more jobs than CPUs
-        assert_eq!(codec_budget(6, 4, 4), 1); // rounds down, never 0
-        assert_eq!(codec_budget(8, 8, 0), 8); // empty run
+    fn codec_threads_follow_the_files_that_run() {
+        assert_eq!(codec_budget(16, 1), 16); // a lone file (preview) gets every CPU
+        assert_eq!(codec_budget(16, 8), 2);
+        assert_eq!(codec_budget(6, 4), 1); // rounds down, never 0
+        assert_eq!(codec_budget(8, 16), 1); // more jobs than CPUs
+        assert_eq!(codec_threads(), ncpu());
+        let sharing = Arc::new(AtomicUsize::new(ncpu()));
+        SHARING.set(Some(sharing.clone()));
+        assert_eq!(codec_threads(), 1);
+        sharing.store(1, Ordering::Relaxed); // the others are done
+        assert_eq!(codec_threads(), ncpu());
+        SHARING.set(None);
     }
 
+    /// A panic inside one file (a codec bug) is that file's failure; the others still run.
     #[test]
-    fn codec_threads_scoped_to_the_file() {
-        let all = codec_threads();
-        assert_eq!(all, ncpu());
-        {
-            let _a = CodecThreads::set(2);
-            assert_eq!(codec_threads(), 2);
-            {
-                let _b = CodecThreads::set(3);
-                assert_eq!(codec_threads(), 3);
-            }
-            assert_eq!(codec_threads(), 2);
+    fn a_panic_fails_one_file_only() {
+        let d = tempfile::tempdir().unwrap();
+        for n in ["a", "b", "c"] {
+            fs::write(d.path().join(format!("{n}.png")), fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/png/palette.png")).unwrap()).unwrap();
         }
-        assert_eq!(codec_threads(), all);
+        let failed = Mutex::new(vec![]);
+        let o = Options { destination: d.path().join("out").to_string_lossy().into(), replace_if: ReplaceIf::Always, originals: Originals::Keep, ..Default::default() };
+        let out = run(&[d.path().into()], &o, &AtomicBool::new(false), &|e| match e {
+            JobEvent::Stage { path, .. } if path.ends_with("b.png") => panic!("codec bug"),
+            JobEvent::Failed { path, error } => failed.lock().unwrap().push((path, error)),
+            _ => {}
+        });
+        assert_eq!((out.processed, out.failed), (2, 1));
+        assert_eq!(failed.into_inner().unwrap(), [(d.path().join("b.png"), "internal error: codec bug".to_string())]);
     }
 
     fn staged() -> (tempfile::TempDir, PathBuf, tempfile::NamedTempFile) {

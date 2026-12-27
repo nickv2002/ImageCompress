@@ -94,6 +94,9 @@ pub enum AnimTo {
 pub enum JpegEncoder {
     Jpegli,
     Mozjpeg,
+    /// With a target quality: try both and keep the better result (`quality_search::prefer_second`). At a fixed quality this is jpegli, because the two
+    /// encoders' quality numbers mean different things and the smaller file may just be the worse one.
+    Auto,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -210,6 +213,7 @@ pub struct Options {
     // --- END extras ---
     // run
     pub history: bool,
+    /// Most files compressed at once; 0 = one per CPU. Fewer run when memory is short or the machine is busy (`queue`).
     pub jobs: usize,
     pub dry_run: bool,
     /// Keep a backup of every file this run replaces or removes here, so `undo` can restore it. Not a user option.
@@ -232,7 +236,7 @@ impl Default for Options {
             overwrite: Overwrite::Skip,
             preserve_dates: true,
             metadata: Metadata::Icc,
-            jpeg_encoder: JpegEncoder::Jpegli,
+            jpeg_encoder: JpegEncoder::Auto,
             jpeg_quality: None,
             jpeg_lossless_requested: false,
             jpeg_progressive: true,

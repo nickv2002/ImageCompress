@@ -11,6 +11,7 @@ The complete Corresponding Source of every release is attached to that GitHub re
 - **libjxl, jpegli, libwebp**: BSD-3-Clause, with Google's "Additional IP Rights Grant (Patents)" (`PATENTS`, in `vendored/`).
 - **libimagequant**: GPL-3.0-or-later, Copyright (c) Kornel Lesiński and others (pngquant `COPYRIGHT` notice in `vendored/`).
 - **jpegxl-rs**: GPL-3.0-or-later.
+- **butteraugli** (BSD-3-Clause; a Rust port of Butteraugli from libjxl) and **fast-ssim2** (BSD-2-Clause, BSD-3-Clause and MIT): https://github.com/imazen/butteraugli and https://github.com/imazen/fast-ssim2.
 - **zopfli, libdeflater, oxipng and other Rust crates**: see `THIRD_PARTY_LICENSES.html` for every crate, its license and its copyright notices.
 - **oxvg (SVG optimiser), resvg/usvg/tiny-skia (SVG render check)**: MIT, Apache-2.0 or BSD-3-Clause. oxvg pulls in lightningcss, cssparser and selectors, which are MPL-2.0 (file-level copyleft, compatible with GPL-3.0-or-later; their source is part of the release source tarball).
 - **musl libc, LLVM libunwind, Rust standard library** (Linux static builds): MIT, Apache-2.0 WITH LLVM-exception and MIT OR Apache-2.0 respectively, in `manual/`.

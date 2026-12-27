@@ -52,10 +52,10 @@ enum OptionCatalog {
             .init(key: "strip-previews", title: "Strip embedded previews", hint: "Remove EXIF thumbnails and other embedded previews.", control: .toggle),
         ]),
         PanelSpec(id: "jpeg", title: "JPEG", symbol: "photo", specs: [
-            .init(key: "jpeg-encoder", title: "Encoder", hint: "jpegli: smaller at equal quality. mozjpeg: the long-standing reference.", control: .choice),
+            .init(key: "jpeg-encoder", title: "Encoder", hint: "Automatic makes the file with both and keeps the better result. It takes longer than one encoder. With a fixed quality it uses jpegli.", control: .choice),
             .init(key: "jpeg-quality", title: "Quality", hint: "Higher is larger and closer to the source. Lossless only re-packs JPEG files; other images converted to JPEG are skipped.", control: .optionalInt(1...100, nullLabel: "Lossless", whenOn: 85)),
             .init(key: "jpeg-progressive", title: "Progressive", hint: "Usually a little smaller; images load in passes.", control: .toggle),
-            .init(key: "jpeg-subsampling", title: "Chroma subsampling", hint: "4:2:0 is smallest; 4:4:4 keeps sharp colour edges.", control: .choice),
+            .init(key: "jpeg-subsampling", title: "Chroma subsampling", hint: "4:2:0 is smallest; 4:4:4 keeps sharp colour edges. Automatic picks whichever suits the quality.", control: .choice),
             .init(key: "jpeg-strategy", title: "Strategy", hint: "Lossless re-pack, re-encode, or whichever is smaller.", control: .choice),
         ]),
         PanelSpec(id: "png", title: "PNG", symbol: "photo.fill", specs: [
@@ -102,7 +102,7 @@ enum OptionCatalog {
             .init(key: "svg-max-size", title: "Maximum file size (KB)", hint: "Skip larger files; the optimiser is slow on huge SVGs. 0 means no limit.", control: .kilobytes),
         ]),
         PanelSpec(id: "quality-search", title: "Quality Search", symbol: "scope", specs: [
-            .init(key: "target-quality", title: "Target score", hint: "Picks the smallest quality that reaches this SSIMULACRA2 score. 70 is about visually lossless.", control: .optionalInt(1...100, nullLabel: "Off", whenOn: 70)),
+            .init(key: "target-quality", title: "Target score", hint: "Picks the smallest quality that reaches this SSIMULACRA2 score. 88 is Visually lossless, 70 is Smaller.", control: .optionalInt(1...100, nullLabel: "Off", whenOn: 70)),
             .init(key: "target-tolerance", title: "Tolerance", hint: "Accepted distance from the target.", control: .int(0...20)),
             .init(key: "max-encodes", title: "Max encodes", hint: "Upper bound on trial encodes per image.", control: .int(1...10)),
         ]),
@@ -112,7 +112,7 @@ enum OptionCatalog {
         .init(key: "recursive", title: "Process folders recursively", hint: "Descend into dropped folders.", control: .toggle),
         .init(key: "include-hidden", title: "Include hidden files", hint: "Also process dot-files and files in hidden folders.", control: .toggle),
         .init(key: "min-size", title: "Minimum file size (KB)", hint: "Skip files smaller than this.", control: .kilobytes),
-        .init(key: "jobs", title: "Parallel jobs", hint: "0 uses every core.", control: .int(0...64)),
+        .init(key: "jobs", title: "Parallel jobs", hint: "The most files at once. 0 uses every core. Fewer run when memory is short or the Mac is busy.", control: .int(0...64)),
         .init(key: "history", title: "Remember processed files", hint: "Skip files that were already optimized.", control: .toggle),
     ]
 
@@ -154,7 +154,7 @@ enum OptionCatalog {
             "replace-if": ["smaller": "Only if smaller", "smaller-or-converted": "If smaller, or converted", "always": "Always"],
             "anim-to": ["keep": "Same format", "webp": "WebP", "avif": "AVIF"],
             "format": ["keep": "Preserve", "jpeg": "JPEG", "png": "PNG", "webp": "WebP", "heic": "HEIC", "avif": "AVIF", "jxl": "JPEG XL"],
-            "jpeg-encoder": ["jpegli": "jpegli", "mozjpeg": "MozJPEG"],
+            "jpeg-encoder": ["jpegli": "jpegli", "mozjpeg": "MozJPEG", "auto": "Automatic (best of both)"],
             "jpeg-subsampling": ["auto": "Automatic", "444": "4:4:4 (sharpest)", "422": "4:2:2", "420": "4:2:0 (smallest)"],
         ]
         return t[key]?[value] ?? value

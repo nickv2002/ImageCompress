@@ -184,6 +184,9 @@ pub fn encode_rgb8(rgb: &[u8], width: u32, height: u32, o: &LossyOpts) -> Result
         c.0.input_components = 3;
         c.0.in_color_space = J_COLOR_SPACE::JCS_RGB;
         jpeg_set_defaults(&mut c.0); // mozjpeg: max-compression profile (progressive+trellis+scan opt)
+        // Quantization table preset 2 (tuned for MS-SSIM) instead of mozjpeg's default 3: smaller at equal SSIMULACRA2 from
+        // score 50 to 90 (scripts/jpeg_encoder_report.py). It has to be set before the quality, which scales the table.
+        jpeg_c_set_int_param(&mut c.0, J_INT_PARAM::JINT_BASE_QUANT_TBL_IDX, 2);
         jpeg_set_quality(&mut c.0, o.quality as c_int, 0);
         let (h, v) = match o.subsampling {
             Subsampling::S444 => (1, 1),

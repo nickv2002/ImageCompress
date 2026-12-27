@@ -14,9 +14,21 @@ impl Rgba {
         self.px.chunks_exact(4).any(|p| p[3] != 255)
     }
 
+    /// The same picture composited onto a grey level (0 to 255) and made opaque.
+    pub fn flattened(&self, backdrop: u8) -> Rgba {
+        let px = self.px.chunks_exact(4).flat_map(|p| { let [r, g, b] = over(p, backdrop); [r, g, b, 255] }).collect();
+        Rgba { w: self.w, h: self.h, px }
+    }
+
     pub fn rgb3(&self) -> Vec<u8> {
         self.px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect()
     }
+}
+
+/// One RGBA pixel composited onto a grey level.
+pub(crate) fn over(p: &[u8], backdrop: u8) -> [u8; 3] {
+    let a = p[3] as u32;
+    [0, 1, 2].map(|i| ((p[i] as u32 * a + backdrop as u32 * (255 - a) + 127) / 255) as u8)
 }
 
 /// A decoded image plus the metadata we carry through a conversion.

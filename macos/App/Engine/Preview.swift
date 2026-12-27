@@ -4,6 +4,7 @@ struct PreviewResult: Sendable {
     var output: URL
     var inBytes: UInt64
     var outBytes: UInt64
+    var contest: Contest?
 }
 
 enum PreviewError: Error, LocalizedError {
@@ -28,19 +29,26 @@ enum Preview {
         o["replace-if"] = .string("always")
         try JSONEncoder().encode(o).write(to: optsFile)
 
-        let ext = file.pathExtension
+        // Named after the format it will hold: `imgcompress score` goes by the extension.
+        let ext = switch o.string("format") {
+        case nil, "keep": file.pathExtension
+        case "jpeg": "jpg"
+        case let f?: f
+        }
         let out = scratch.appendingPathComponent("preview" + (ext.isEmpty ? "" : ".\(ext)"))
         let r = await CLI.exec(["preview", file.path, "--out", out.path, "--options-file", optsFile.path], executable: executable)
         if r.ok, FileManager.default.fileExists(atPath: out.path) {
-            return PreviewResult(output: out, inBytes: size(file), outBytes: size(out))
+            struct Reply: Decodable { var contest: Contest? }
+            let reply = try? JSONDecoder().decode(Reply.self, from: Data(r.text.utf8))
+            return PreviewResult(output: out, inBytes: size(file), outBytes: size(out), contest: reply?.contest)
         }
         // Fallback: process a copy in place and read the finished event.
         let copy = scratch.appendingPathComponent(file.lastPathComponent)
         try FileManager.default.copyItem(at: file, to: copy)
         let run = await CLI.exec(["run", "--json", "--options-file", optsFile.path, "--", copy.path], executable: executable)
         for line in run.text.split(separator: "\n") {
-            if case .finished(_, let output, let i, let o, _, _, _, _)? = JobEvent.parse(line: String(line)) {
-                return PreviewResult(output: URL(fileURLWithPath: output), inBytes: i, outBytes: o)
+            if case .finished(_, let output, let i, let o, _, _, _, _, let contest)? = JobEvent.parse(line: String(line)) {
+                return PreviewResult(output: URL(fileURLWithPath: output), inBytes: i, outBytes: o, contest: contest)
             }
             if case .skipped(_, let reason)? = JobEvent.parse(line: String(line)) {
                 throw PreviewError.failed("Nothing to preview: \(reason)")

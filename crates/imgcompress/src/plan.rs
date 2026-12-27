@@ -1,7 +1,7 @@
 //! `--dry-run`: describe what would happen to each file.
 use compress_core::convert::Fmt;
 use compress_core::discover::ext_of;
-use compress_core::options::Options;
+use compress_core::options::{JpegEncoder, Options};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -13,10 +13,15 @@ fn encoder(t: Fmt, o: &Options) -> String {
     // the per-image quality search replaces the fixed quality for the formats it supports
     let search = o.target_quality.filter(|_| compress_core::quality_search::supports(t)).map(|v| format!("target-quality {v}"));
     let quality_or_search = |q: Option<u8>| search.clone().unwrap_or_else(|| quality(q));
+    let jpeg = match (o.jpeg_encoder, &search) {
+        (JpegEncoder::Auto, Some(_)) => "better of jpegli and mozjpeg,",
+        (JpegEncoder::Mozjpeg, _) => "mozjpeg",
+        _ => "jpegli",
+    };
     match t {
         Fmt::Jpeg => match (&search, o.jpeg_quality) {
-            (Some(s), _) => format!("{:?} {s}", o.jpeg_encoder).to_lowercase(),
-            (None, Some(q)) => format!("{:?} q{q}", o.jpeg_encoder).to_lowercase(),
+            (Some(s), _) => format!("{jpeg} {s}"),
+            (None, Some(q)) => format!("{jpeg} q{q}"),
             (None, None) => "jpegtran lossless".into(),
         },
         Fmt::Png => {
@@ -118,7 +123,13 @@ mod tests {
         let (_, _, how) = describe(&png, &Options { jpeg_quality: Some(80), ..o.clone() });
         assert_eq!(how, "jpegli q80");
         let (_, _, how) = describe(&png, &Options { target_quality: Some(88.0), ..o.clone() });
-        assert_eq!(how, "jpegli target-quality 88");
+        assert_eq!(how, "better of jpegli and mozjpeg, target-quality 88");
+        // auto tries both encoders for a target, and is jpegli at a fixed quality
+        let auto = Options { jpeg_encoder: JpegEncoder::Auto, ..o.clone() };
+        let (_, _, how) = describe(&png, &Options { target_quality: Some(88.0), ..auto.clone() });
+        assert_eq!(how, "better of jpegli and mozjpeg, target-quality 88");
+        let (_, _, how) = describe(&png, &Options { jpeg_quality: Some(80), ..auto });
+        assert_eq!(how, "jpegli q80");
         // a JPEG still repacks losslessly
         let (_, _, how) = describe(&fixture("jpeg/baseline.jpg"), &o);
         assert_eq!(how, "jpegtran lossless");

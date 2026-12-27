@@ -6,7 +6,7 @@ mod tools;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use compress_core::presets::{self, Partial, Preset};
-use compress_core::{config, discover::discover, options::Options, JobEvent};
+use compress_core::{config, discover::discover, events::Contest, options::Options, JobEvent};
 use flags::OptFlags;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -62,7 +62,7 @@ enum Cmd {
     },
     /// Encode one file with the effective options and report the size
     Preview(PreviewArgs),
-    /// How close a compressed image looks to the original (SSIMULACRA2: 100 = identical, 88 and up = visually lossless)
+    /// How close a compressed image looks to the original (SSIMULACRA2: 100 = identical, 88 and up = visually lossless; Butteraugli: 0 = identical)
     Score {
         original: PathBuf,
         compressed: PathBuf,
@@ -375,6 +375,17 @@ fn cmd_run(a: RunArgs) -> R {
     Ok(if missing.load(Ordering::Relaxed) { 3 } else if cancel.load(Ordering::Relaxed) { 130 } else if out.failed > 0 { 1 } else { 0 })
 }
 
+/// One line per encoder that automatic JPEG tried.
+fn contest_lines(c: &Contest) -> [String; 2] {
+    c.entries.each_ref().map(|e| {
+        let word = |v: Value| v.as_str().unwrap_or_default().to_string();
+        format!(
+            "{}: {} bytes{}, SSIMULACRA2 {:.1}, Butteraugli {:.2}, quality {}, chroma {}{}",
+            word(json!(e.encoder)), e.bytes, if c.sampled { " for the sample tiles" } else { "" }, e.score, e.butteraugli, e.quality, word(json!(e.subsampling)), if e.kept { " (kept)" } else { "" }
+        )
+    })
+}
+
 fn print_event(ev: &JobEvent, json: bool, quiet: bool, verbose: bool) {
     if json {
         println!("{}", serde_json::to_string(ev).unwrap());
@@ -383,13 +394,14 @@ fn print_event(ev: &JobEvent, json: bool, quiet: bool, verbose: bool) {
     match ev {
         JobEvent::Failed { path, error } => eprintln!("{}: FAILED {error}", path.display()),
         _ if quiet => {}
-        JobEvent::Finished { path, output, in_bytes, out_bytes, encoder, trace, note, .. } => {
+        JobEvent::Finished { path, output, in_bytes, out_bytes, encoder, trace, note, contest, .. } => {
             let pct = 100.0 * (1.0 - *out_bytes as f64 / (*in_bytes).max(1) as f64);
             let dst = if output != path { format!(" => {}", output.display()) } else { String::new() };
             eprintln!("{}{dst}: {in_bytes} -> {out_bytes} ({pct:.1}% smaller, {encoder})", path.display());
             if let Some(n) = note { eprintln!("    note: {n}") }
             if verbose {
                 for (s, b) in trace { eprintln!("    {s}: {b}") }
+                for l in contest.iter().flat_map(contest_lines) { eprintln!("    {l}") }
             }
         }
         JobEvent::Skipped { path, reason } => eprintln!("{}: skipped ({reason})", path.display()),
@@ -432,21 +444,26 @@ fn cmd_preview(a: PreviewArgs) -> R {
     let tmp = tempfile::tempdir().map_err(failed)?;
     let src = tmp.path().join(a.file.file_name().ok_or_else(|| usage("bad file name"))?);
     std::fs::copy(&a.file, &src).map_err(failed)?;
-    let result: Mutex<Option<Result<(PathBuf, u64, u64, String), String>>> = Mutex::new(None);
+    type Made = (PathBuf, u64, u64, String, Option<Contest>);
+    let result: Mutex<Option<Result<Made, String>>> = Mutex::new(None);
     let emit = |ev: JobEvent| match ev {
-        JobEvent::Finished { output, in_bytes, out_bytes, encoder, .. } => *result.lock().unwrap() = Some(Ok((output, in_bytes, out_bytes, encoder))),
+        JobEvent::Finished { output, in_bytes, out_bytes, encoder, contest, .. } => *result.lock().unwrap() = Some(Ok((output, in_bytes, out_bytes, encoder, contest))),
         JobEvent::Skipped { reason, .. } => *result.lock().unwrap() = Some(Err(reason)),
         JobEvent::Failed { error, .. } => *result.lock().unwrap() = Some(Err(error)),
         _ => {}
     };
     compress_core::run(&[src], &o, &AtomicBool::new(false), &emit);
     match result.into_inner().unwrap() {
-        Some(Ok((output, in_bytes, out_bytes, encoder))) => {
+        Some(Ok((output, in_bytes, out_bytes, encoder, contest))) => {
             if let Some(d) = a.out.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(d).map_err(failed)?;
             }
             std::fs::copy(&output, &a.out).map_err(failed)?;
-            println!("{}", json!({"input": a.file, "output": a.out, "in_bytes": in_bytes, "out_bytes": out_bytes, "encoder": encoder, "savings_pct": 100.0 * (1.0 - out_bytes as f64 / in_bytes.max(1) as f64)}));
+            let mut made = json!({"input": a.file, "output": a.out, "in_bytes": in_bytes, "out_bytes": out_bytes, "encoder": encoder, "savings_pct": 100.0 * (1.0 - out_bytes as f64 / in_bytes.max(1) as f64)});
+            if let Some(c) = contest {
+                made["contest"] = json!(c);
+            }
+            println!("{made}");
             Ok(0)
         }
         Some(Err(e)) if e.contains("not found") => Err(Fail::Missing(e)),
@@ -647,11 +664,11 @@ fn dispatch(cli: Cli) -> R {
         Cmd::Open(a) => cmd_open(a),
         Cmd::Preview(a) => cmd_preview(a),
         Cmd::Score { original, compressed, json } => {
-            let score = compress_core::quality_search::score_files(&original, &compressed).map_err(failed)?;
+            let s = compress_core::quality_search::score_files(&original, &compressed).map_err(failed)?;
             if json {
-                println!("{}", json!({"original": original, "compressed": compressed, "score": (score * 10.0).round() / 10.0}));
+                println!("{}", json!({"original": original, "compressed": compressed, "score": (s.score * 10.0).round() / 10.0, "butteraugli": (s.butteraugli * 100.0).round() / 100.0}));
             } else {
-                println!("{score:.1}");
+                println!("SSIMULACRA2 {:.1} (100 is identical, higher is closer)\nButteraugli {:.2} (0 is identical, lower is closer)", s.score, s.butteraugli);
             }
             Ok(0)
         }

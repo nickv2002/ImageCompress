@@ -11,6 +11,45 @@ struct TraceEntry: Decodable, Equatable, Sendable {
     init(stage: String, bytes: UInt64) { self.stage = stage; self.bytes = bytes }
 }
 
+/// Both encoders' results for one JPEG, when the engine tried jpegli and MozJPEG and kept the better one.
+/// Mirrors `contest` in the engine's `finished` event.
+struct Contest: Decodable, Equatable, Sendable {
+    struct Entry: Decodable, Equatable, Sendable {
+        var encoder: String
+        var kept: Bool
+        var bytes: UInt64
+        /// SSIMULACRA2: 100 is identical.
+        var score: Double
+        /// 0 is identical.
+        var butteraugli: Double
+        var quality: Int
+        var subsampling: String
+
+        var title: String { encoder == "mozjpeg" ? "MozJPEG" : encoder }
+    }
+    /// The encoder was chosen on sample tiles (a big image), so the entries describe the tiles, not the whole image.
+    var sampled: Bool
+    var entries: [Entry]
+
+    var kept: Entry? { entries.first(where: \.kept) }
+    var other: Entry? { entries.first { !$0.kept } }
+
+    /// The options that make an entry's exact file again from the original.
+    static func options(for e: Entry, from o: Options) -> Options {
+        var o = o
+        o["format"] = .string("jpeg"); o["target-quality"] = .null
+        o["jpeg-encoder"] = .string(e.encoder); o["jpeg-quality"] = .int(e.quality); o["jpeg-subsampling"] = .string(e.subsampling)
+        return o
+    }
+
+    /// "4% larger", the other encoder's file size next to the kept one's.
+    var otherSize: String? {
+        guard let k = kept, let o = other, k.bytes > 0 else { return nil }
+        let pct = (Double(o.bytes) / Double(k.bytes) - 1) * 100
+        return abs(pct) < 0.5 ? "same size" : String(format: "%.0f%% %@", abs(pct), pct > 0 ? "larger" : "smaller")
+    }
+}
+
 struct Totals: Equatable, Sendable {
     var processed = 0, skipped = 0, failed = 0
     var inBytes: UInt64 = 0, outBytes: UInt64 = 0
@@ -21,14 +60,14 @@ enum JobEvent: Decodable, Equatable, Sendable {
     case queued(files: Int)
     case started(path: String)
     case stage(path: String, stage: String)
-    case finished(path: String, output: String, inBytes: UInt64, outBytes: UInt64, encoder: String, trace: [TraceEntry], undo: UndoInfo? = nil, note: String? = nil)
+    case finished(path: String, output: String, inBytes: UInt64, outBytes: UInt64, encoder: String, trace: [TraceEntry], undo: UndoInfo? = nil, note: String? = nil, contest: Contest? = nil)
     case skipped(path: String, reason: String)
     case failed(path: String, error: String)
     case totals(Totals)
     case unknown(String)
 
     private enum K: String, CodingKey {
-        case event, files, path, stage, output, encoder, trace, reason, error, undo, note
+        case event, files, path, stage, output, encoder, trace, reason, error, undo, note, contest
         case inBytes = "in_bytes", outBytes = "out_bytes"
         case processed, skipped, failed
     }
@@ -49,7 +88,8 @@ enum JobEvent: Decodable, Equatable, Sendable {
                 encoder: (try? c.decode(String.self, forKey: .encoder)) ?? "",
                 trace: (try? c.decode([TraceEntry].self, forKey: .trace)) ?? [],
                 undo: try? c.decode(UndoInfo.self, forKey: .undo),
-                note: try? c.decode(String.self, forKey: .note))
+                note: try? c.decode(String.self, forKey: .note),
+                contest: try? c.decode(Contest.self, forKey: .contest))
         case "skipped": self = .skipped(path: try c.decode(String.self, forKey: .path), reason: try c.decode(String.self, forKey: .reason))
         case "failed": self = .failed(path: try c.decode(String.self, forKey: .path), error: try c.decode(String.self, forKey: .error))
         case "totals":

@@ -47,7 +47,8 @@ pub struct OptFlags {
     #[arg(long, value_name = "N|lossless")]
     quality: Option<String>,
     // ---- jpeg
-    #[arg(long, value_parser = ["jpegli", "mozjpeg"])]
+    /// auto (the default) tries both and keeps the better result when there is a target quality, and is jpegli otherwise
+    #[arg(long, value_parser = ["jpegli", "mozjpeg", "auto"])]
     jpeg_encoder: Option<String>,
     /// 1-100 or "lossless" (a reversible repack, so JPEG input only: other images are skipped)
     #[arg(long, value_name = "1-100|lossless")]
@@ -138,7 +139,7 @@ pub struct OptFlags {
     history: bool,
     #[arg(long, overrides_with = "history")]
     no_history: bool,
-    /// Worker count (0 = all cores)
+    /// Most files to compress at once (0 = one per core); fewer run when memory is short or the computer is busy
     #[arg(long, value_name = "N")]
     jobs: Option<usize>,
     /// Print the plan, change nothing
