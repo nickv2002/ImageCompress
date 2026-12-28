@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.27.2 — 2026-12-27
+
+- Docs: screenshots of the main window, the Options inspector and the Compress Again bar show the percentage saved
+- Add AppleScript support: add images, choose presets and output, process and wait for results
+- License the project's own source under MIT (released apps and tools remain GPL because of bundled libraries)
+- Docs: the notices say the project's source is MIT; corrected when compression starts and what happens to replaced originals
+- Release build no longer fails if writing the bundled options file hits an I/O error
+- Add make test-linux: run the Rust tests on Linux in Docker
+- Linux tests: fewer parallel links and no debug info, so the linker is not killed for memory
+- Fix the release build failing to write the app's bundled options file
+- Linux: build x86_64 on a native host (LINUX_AMD64_HOST) instead of emulating it; run tests without root's file-permission override
+
 ## 2026.12.27.1 — 2026-12-27
 
 - Docs: home page no longer says to star a preset; Get started explains the Options pane (button, View menu, ⌥⌘I)

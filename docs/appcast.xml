@@ -115,5 +115,17 @@
         length="31763424"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.27.2</title>
+      <sparkle:version>2026.12.27.2</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 28 Dec 2026 02:17:29 +0000</pubDate>
+      <description><![CDATA[<p>ImageCompress now supports AppleScript, so you can add images, choose presets and output, and wait for compression results from scripts.</p><ul><li>Docs: screenshots of the main window, the Options inspector and the Compress Again bar show the percentage saved</li><li>Add AppleScript support: add images, choose presets and output, process and wait for results</li><li>License the project's own source under MIT (released apps and tools remain GPL because of bundled libraries)</li><li>Docs: the notices say the project's source is MIT; corrected when compression starts and what happens to replaced originals</li><li>Release build no longer fails if writing the bundled options file hits an I/O error</li><li>Add make test-linux: run the Rust tests on Linux in Docker</li><li>Linux tests: fewer parallel links and no debug info, so the linker is not killed for memory</li><li>Fix the release build failing to write the app's bundled options file</li><li>Linux: build x86_64 on a native host (LINUX_AMD64_HOST) instead of emulating it; run tests without root's file-permission override</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/ImageCompress/releases/download/v2026.12.27.2/ImageCompress-2026.12.27.2.zip"
+        sparkle:edSignature="jsTyP8FMPRxhR3jKba/zkm2Y5Clk1Wo25bj8UIZCWDe7xf6g0ZBF95NcAsqsRU0mM9fk3re1S3GDZgYg6zopBw=="
+        length="31798761"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
