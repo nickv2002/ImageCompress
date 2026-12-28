@@ -123,6 +123,7 @@ Prerequisites (macOS): `brew install rustup cmake nasm meson ninja xcodegen` the
 make cli            # cargo build --release
 make test           # cargo test + Swift tests
 make test-applescript  # end-to-end AppleScript tests (drives the app; GUI session)
+make test-linux     # cargo test on Linux (musl) in Docker
 make build          # Debug build of the macOS app (xcodegen + xcodebuild)
 make licenses       # cargo-deny + third-party notices (needs cargo-deny and cargo-about)
 scripts/build_linux.sh <version>   # static musl tarballs via docker/linux-build.Dockerfile

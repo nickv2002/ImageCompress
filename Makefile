@@ -4,7 +4,7 @@ SCHEME := ImageCompress
 DERIVED := build/DerivedData
 XB := xcodebuild -project macos/ImageCompress.xcodeproj -scheme $(SCHEME) -derivedDataPath $(DERIVED)
 
-.PHONY: generate cli build test test-applescript run licenses linux source-tarball universal check-universal parity release release-quiet
+.PHONY: generate cli build test test-applescript test-linux run licenses linux source-tarball universal check-universal parity release release-quiet
 
 generate:
 	cd macos && xcodegen generate
@@ -22,6 +22,10 @@ test: generate cli
 # Drives the real app, so it needs a GUI session; not part of `make test`.
 test-applescript: build
 	scripts/test_applescript.sh
+
+# cargo test on Linux (musl) in Docker; works on a Mac or a Linux host.
+test-linux:
+	scripts/test_linux.sh
 
 run: build
 	open $(DERIVED)/Build/Products/Debug/ImageCompress.app
