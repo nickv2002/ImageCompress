@@ -11,7 +11,9 @@ docker info >/dev/null 2>&1 || { echo "error: docker is not running" >&2; exit 1
 [[ -d crates/jpegli-sys/vendor/jpegli ]] || scripts/fetch_jpegli.sh
 
 docker build -q -f docker/linux-build.Dockerfile --target toolchain -t imgcompress-linux-toolchain . >/dev/null
+# Static test binaries are large: without debug info and with few parallel links, ld is not OOM-killed.
 docker run --rm -i \
+  -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
   -v "$repo_root":/src -w /src \
   -v imgcompress-cargo-registry:/usr/local/cargo/registry \
   -v imgcompress-test-target:/target -e CARGO_TARGET_DIR=/target \
