@@ -27,8 +27,11 @@ fi
 cp -f "$CLI" "$DEST/imgcompress"
 "${SIGN[@]}" "$DEST/imgcompress"
 # The Options schema of this exact CLI, so the app has it on its first frame instead of asking at launch.
-# Through a pipe: writing straight to the file once failed with an I/O error during a release archive.
-"$DEST/imgcompress" options schema | cat > "$RES/options-schema.json"
+# Written elsewhere and copied in: writing straight into the app bundle fails with "Input/output error" during a
+# release archive (Xcode 27).
+mkdir -p "$ROOT/build"
+"$DEST/imgcompress" options schema > "$ROOT/build/options-schema.json"
+cp -f "$ROOT/build/options-schema.json" "$RES/options-schema.json"
 if [ -n "${GIF:-}" ] && [ -x "$GIF" ]; then
   cp -f "$GIF" "$HELPERS/gifsicle"
   "${SIGN[@]}" "$HELPERS/gifsicle"
