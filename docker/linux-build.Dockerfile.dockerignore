@@ -14,3 +14,6 @@ macos
 .claude
 .DS_Store
 get-static-conversion-libs
+# large and not needed to build (the source tarball drops them too)
+crates/jpegli-sys/vendor/jpegli/.git
+crates/jpegli-sys/vendor/jpegli/testdata

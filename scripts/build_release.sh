@@ -16,9 +16,11 @@ scripts/collect_notices.sh
 
 # Universal imgcompress (+ gifsicle) -> build/cli/imgcompress, build/helpers/gifsicle.
 # The Xcode project embeds and signs them (macos/project.yml script phases).
+prebuilt=""   # tells embed_cli.sh not to build the CLI a second time inside Xcode
 if [[ -x scripts/build_cli_mac.sh ]]; then
   echo "==> building universal CLI + gifsicle"
   scripts/build_cli_mac.sh
+  prebuilt="IC_PREBUILT_CLI=1"
 else
   echo "==> scripts/build_cli_mac.sh not found; relying on the Xcode CLI build phase"
 fi
@@ -29,7 +31,7 @@ echo "==> xcodegen generate"
 echo "==> archiving (Release)"
 rm -rf "$archive_path"
 xcodebuild -project macos/ImageCompress.xcodeproj -scheme ImageCompress \
-  -configuration Release clean archive -archivePath "$archive_path"
+  -configuration Release clean archive -archivePath "$archive_path" $prebuilt
 
 echo "==> exporting signed .app"
 rm -rf "$export_path"

@@ -5,7 +5,8 @@
 # changelog, tags, pushes, publishes a GitHub Release, updates the Homebrew tap,
 # publishes the Linux packages to the apt/dnf repository (nickv2002/packages), and installs the
 # build into /Applications.
-# The only command the owner needs to run.
+# The only command the owner needs to run. Needs AC power. The x86_64 Linux build runs beside the aarch64 build
+# and the source check; nothing is tagged or pushed until all of them succeed.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -29,11 +30,24 @@ for tool in cargo cargo-deny cargo-about xcodegen sign_update gh op docker; do
   command -v "$tool" >/dev/null 2>&1 || { echo "error: required tool not found: $tool" >&2; exit 1; }
 done
 
+# A Mac that sleeps mid-release stretches it from minutes to most of an hour.
+pmset -g batt | head -1 | grep -q "'AC Power'" \
+  || { echo "error: plug the Mac in; releases only run on AC power" >&2; exit 1; }
+caffeinate -is -w $$ &
+if ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = Yes' \
+    && ! pmset -g | grep -qE 'SleepDisabled[[:space:]]+1'; then
+  echo "warning: the lid is closed; without an external display the Mac may sleep and stall the release"
+fi
+
 # Ask for 1Password approval now, while the owner is at the keyboard, instead of only when the build reaches
 # notarization minutes later and the prompt times out unseen.
 # shellcheck disable=SC1091
 [ -f scripts/release.local.env ] && . scripts/release.local.env
 . scripts/op_retry.sh
+if [[ -n "${LINUX_AMD64_HOST:-}" && "${ALLOW_EMULATION:-0}" != 1 ]]; then
+  docker -H "$LINUX_AMD64_HOST" info >/dev/null 2>&1 \
+    || { echo "error: ${LINUX_AMD64_HOST} is unreachable (ALLOW_EMULATION=1 builds x86_64 here, slowly)" >&2; exit 1; }
+fi
 if [[ -n "${ASC_KEY_PATH:-}" && -f "${ASC_KEY_PATH}" && -n "${REPO_KEY_FILE:-}" && -f "${REPO_KEY_FILE}" ]]; then
   echo "==> using local copies of the signing keys (ASC_KEY_PATH, REPO_KEY_FILE); no 1Password prompt"
 else
@@ -88,13 +102,6 @@ for plist in build/export/ImageCompress.app/Contents/Info.plist \
 done
 scripts/notarize.sh "$version"
 
-echo "==> building Linux tarballs (docker)"
-scripts/build_linux.sh "$version"
-echo "==> building Linux .deb/.rpm packages (docker)"
-scripts/build_linux_packages.sh "$version"
-echo "==> signing the .rpm packages"
-scripts/sign_linux_packages.sh "$version"
-
 scripts/changelog.sh "$version" "$prev_tag"
 
 echo "==> signing update for Sparkle"
@@ -119,14 +126,40 @@ echo "==> committing version bump + changelog + appcast"
 git add macos/project.yml macos/ImageCompress.xcodeproj Cargo.toml Cargo.lock CHANGELOG.md docs/appcast.xml
 git commit -m "Release ${version}"
 
+# x86_64 (on LINUX_AMD64_HOST) runs beside the two local Docker jobs; its output is printed when it finishes.
+# Without a remote host it would fight them for the same VM, so then everything runs in turn.
+echo "==> building Linux tarballs (docker), and the Corresponding Source tarball"
+amd64_log=build/release-amd64.log
+amd64_pid=""
+if [[ -n "${LINUX_AMD64_HOST:-}" ]]; then
+  ARCHES=amd64 scripts/build_linux.sh "$version" >"$amd64_log" 2>&1 &
+  amd64_pid=$!
+  trap 'kill "$amd64_pid" 2>/dev/null || true; exit 130' INT TERM
+fi
+local_arches="arm64"
+[[ -n "$amd64_pid" ]] || local_arches="amd64 arm64"
+local_status=0
+# Built from the release commit (git archive) so the tarball matches the tag.
+ARCHES="$local_arches" scripts/build_linux.sh "$version" \
+  && scripts/make_source_tarball.sh --verify "$version" \
+  || local_status=$?
+amd64_status=0
+if [[ -n "$amd64_pid" ]]; then
+  wait "$amd64_pid" || amd64_status=$?
+  cat "$amd64_log"
+  trap - INT TERM
+fi
+[[ $local_status == 0 && $amd64_status == 0 ]] \
+  || { echo "error: Linux build or source check failed (local ${local_status}, x86_64 ${amd64_status})" >&2; exit 1; }
+
+echo "==> building Linux .deb/.rpm packages (docker)"
+scripts/build_linux_packages.sh "$version"
+echo "==> signing the .rpm packages"
+scripts/sign_linux_packages.sh "$version"
+scripts/verification_notes.sh "$version"
+
 echo "==> tagging ${tag}"
 git tag "$tag"
-
-# Built from the release commit (git archive) so the tarball matches the tag.
-echo "==> building Corresponding Source tarball"
-scripts/make_source_tarball.sh --verify "$version"
-
-scripts/verification_notes.sh "$version"
 
 echo "==> pushing"
 git push

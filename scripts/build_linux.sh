@@ -14,7 +14,7 @@
 #   --no-notices   skip the licenses bundle (needs cargo-deny/cargo-about, which
 #                  Linux build hosts usually lack); the tarball then has no licenses/
 # Env: LINUX_AMD64_HOST=ssh://user@host builds x86_64 on that machine's Docker instead of emulating it here
-#        (may be set in the gitignored scripts/release.local.env); unreachable falls back to emulation.
+#        (may be set in the gitignored scripts/release.local.env); unreachable is an error unless ALLOW_EMULATION=1.
 #        That machine is left clean: the build uses a throwaway builder, removed (with its cache) on exit.
 #      ARCHES="amd64 arm64" overrides the architecture list; CARGO_BUILD_JOBS the rustc parallelism.
 set -euo pipefail
@@ -102,6 +102,8 @@ for arch in $arches; do
       (( jobs >= 1 )) || jobs=1
       echo "==> linux/amd64 builds natively on ${LINUX_AMD64_HOST} (${jobs} cargo jobs)"
     else
+      [[ "${ALLOW_EMULATION:-0}" == 1 ]] \
+        || { echo "error: ${LINUX_AMD64_HOST} is unreachable (ALLOW_EMULATION=1 emulates amd64 here)" >&2; exit 1; }
       echo "    warning: ${LINUX_AMD64_HOST} is unreachable; emulating amd64 here"
     fi
   fi

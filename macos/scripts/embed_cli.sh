@@ -13,7 +13,7 @@ mkdir -p "$DEST" "$HELPERS" "$RES"
 
 if [ "${CONFIGURATION}" = "Release" ]; then
   SIGN=(codesign -f -o runtime --timestamp -s "Developer ID Application: Nicholas Vance (3D9SMH4RWM)")
-  scripts/build_cli_mac.sh
+  [ "${IC_PREBUILT_CLI:-}" = 1 ] || scripts/build_cli_mac.sh
   CLI="$ROOT/build/cli/imgcompress"
   GIF="$ROOT/build/helpers/gifsicle"
 else

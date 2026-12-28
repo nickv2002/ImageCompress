@@ -58,6 +58,8 @@ SHIM
   chmod +x "$1/meson" "$1/nasm"
 }
 
+# Both architectures at once. Each needs its own target folder, or cargo's lock would make them take turns.
+pids=()
 for t in "${TARGETS[@]}"; do
   arch=${t%%-*}; [[ $arch == aarch64 ]] && cmake_arch=arm64 || cmake_arch=$arch
   echo "==> cargo build --release --target $t"
@@ -67,13 +69,17 @@ for t in "${TARGETS[@]}"; do
   PATH="$shims:$PATH" \
   CMAKE_OSX_ARCHITECTURES="$cmake_arch" \
   CMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
-    cargo build --release --locked -p imgcompress --target "$t"
+    CARGO_TARGET_DIR="$CARGO_TARGET_DIR/mac-$arch" cargo build --release --locked -p imgcompress --target "$t" &
+  pids+=($!)
 done
+status=0
+for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+[[ $status == 0 ]] || exit 1
 
 mkdir -p "$OUT"
 lipo -create -output "$OUT/imgcompress" \
-  "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/imgcompress" \
-  "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/imgcompress"
+  "$CARGO_TARGET_DIR/mac-aarch64/aarch64-apple-darwin/release/imgcompress" \
+  "$CARGO_TARGET_DIR/mac-x86_64/x86_64-apple-darwin/release/imgcompress"
 lipo -info "$OUT/imgcompress"
 
 "$ROOT/scripts/build_gifsicle_mac.sh"
