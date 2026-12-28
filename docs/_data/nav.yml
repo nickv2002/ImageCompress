@@ -50,6 +50,15 @@
     - { title: Commands, id: commands }
     - { title: Run options, id: run-options }
     - { title: Exit codes, id: exit-codes }
+- title: AppleScript
+  url: /applescript/
+  platforms: [mac]
+  sections:
+    - { title: A first script, id: a-first-script }
+    - { title: Commands, id: commands }
+    - { title: Properties, id: properties }
+    - { title: Queued images, id: queued-images }
+    - { title: Errors and confirmations, id: errors-and-confirmations }
 - title: HEIC on Linux
   url: /heic-linux/
   platforms: [cli]

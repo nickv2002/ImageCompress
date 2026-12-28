@@ -94,7 +94,7 @@ Before this option, an in-place format change onto an existing file failed with 
 
 ## AppleScript
 
-The app is scriptable (open its dictionary with Script Editor > File > Open Dictionary). Scripts drive the same window you see.
+The app is scriptable (open its dictionary with Script Editor > File > Open Dictionary). Scripts drive the same window you see. The [AppleScript reference](https://nickv2002.github.io/ImageCompress/applescript/) lists every command and property.
 
 ```applescript
 tell application "ImageCompress"
