@@ -15,6 +15,7 @@
 #                  Linux build hosts usually lack); the tarball then has no licenses/
 # Env: LINUX_AMD64_HOST=ssh://user@host builds x86_64 on that machine's Docker instead of emulating it here
 #        (may be set in the gitignored scripts/release.local.env); unreachable falls back to emulation.
+#        That machine is left clean: the build uses a throwaway builder, removed (with its cache) on exit.
 #      ARCHES="amd64 arm64" overrides the architecture list; CARGO_BUILD_JOBS the rustc parallelism.
 set -euo pipefail
 
@@ -70,6 +71,17 @@ fi
 dist_dir="dist"
 mkdir -p "$dist_dir" build/linux
 
+remote_builder=""   # set while a throwaway builder exists on LINUX_AMD64_HOST
+remove_remote_builder() {
+  [[ -n "$remote_builder" ]] || return 0
+  docker buildx rm -f "$remote_builder" >/dev/null 2>&1 \
+    || echo "    warning: could not remove the builder ${remote_builder} on ${LINUX_AMD64_HOST}"
+  # fails, harmlessly, while another builder there still uses the image
+  docker -H "$LINUX_AMD64_HOST" rmi moby/buildkit:buildx-stable-1 >/dev/null 2>&1 || true
+  remote_builder=""
+}
+trap remove_remote_builder EXIT
+
 for arch in $arches; do
   case "$arch" in
     amd64) out_arch=x86_64 ;;
@@ -78,11 +90,14 @@ for arch in $arches; do
   esac
   out="build/linux/${out_arch}"
   rm -rf "$out"
-  docker_cmd=(docker)
+  builder_args=()
   jobs=$cargo_jobs
   if [[ "$arch" == amd64 && "$host_docker_arch" != amd64 && -n "${LINUX_AMD64_HOST:-}" ]]; then
     if remote_bytes=$(docker -H "$LINUX_AMD64_HOST" info --format '{{.MemTotal}}' 2>/dev/null) && (( remote_bytes > 0 )); then
-      docker_cmd=(docker -H "$LINUX_AMD64_HOST")
+      remote_builder=imgcompress-release
+      docker buildx rm -f "$remote_builder" >/dev/null 2>&1 || true   # left by a run that was killed
+      docker buildx create --name "$remote_builder" --driver docker-container "$LINUX_AMD64_HOST" >/dev/null
+      builder_args=(--builder "$remote_builder")
       jobs=${CARGO_BUILD_JOBS:-$(( remote_bytes / 2147483648 ))}
       (( jobs >= 1 )) || jobs=1
       echo "==> linux/amd64 builds natively on ${LINUX_AMD64_HOST} (${jobs} cargo jobs)"
@@ -91,7 +106,7 @@ for arch in $arches; do
     fi
   fi
   echo "==> building linux/${arch} (static musl) -> ${out}"
-  "${docker_cmd[@]}" buildx build \
+  docker buildx build ${builder_args[@]+"${builder_args[@]}"} \
     --platform "linux/${arch}" \
     -f docker/linux-build.Dockerfile \
     --target artifacts \
@@ -101,6 +116,8 @@ for arch in $arches; do
     --build-arg GIFSICLE_SHA256="$GIFSICLE_SHA256" \
     --output "type=local,dest=${out}" \
     .
+
+  remove_remote_builder
 
   [[ -x "$out/imgcompress" && -x "$out/gifsicle" ]] || { echo "error: build output missing in $out" >&2; exit 1; }
 
