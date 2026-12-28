@@ -127,5 +127,17 @@
         length="31798761"
         type="application/octet-stream"/>
     </item>
+    <item>
+      <title>2026.12.27.3</title>
+      <sparkle:version>2026.12.27.3</sparkle:version>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 28 Dec 2026 04:05:22 +0000</pubDate>
+      <description><![CDATA[<p>Adds an AppleScript reference page and fixes the AppleScript descriptions for re-adding images, cancelling, and reading custom quality.</p><ul><li>Docs: add an AppleScript reference page</li><li>Fix the AppleScript descriptions of re-adding images, cancelling, and quality reading custom</li><li>Linux builds and tests clean up after themselves on a shared build host</li></ul>]]></description>
+      <enclosure
+        url="https://github.com/nickv2002/ImageCompress/releases/download/v2026.12.27.3/ImageCompress-2026.12.27.3.zip"
+        sparkle:edSignature="y2kT7dNtyTESwASSQUk9oqLuDYHonUxyY8H6jEczPWdSNsAA0bba/DqQYgJ7vRB5EVxoPMFIK9NsxR3NN7CrDA=="
+        length="31799413"
+        type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.27.3 — 2026-12-27
+
+- Docs: add an AppleScript reference page
+- Fix the AppleScript descriptions of re-adding images, cancelling, and quality reading custom
+- Linux builds and tests clean up after themselves on a shared build host
+
 ## 2026.12.27.2 — 2026-12-27
 
 - Docs: screenshots of the main window, the Options inspector and the Compress Again bar show the percentage saved
