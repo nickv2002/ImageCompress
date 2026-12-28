@@ -629,7 +629,7 @@ fn cmd_tools(check: bool, json: bool) -> R {
 
 fn cmd_licenses() -> R {
     println!("imgcompress {} is distributed under the GNU GPL v3 or later (it links libimagequant, GPLv3).", env!("IMGCOMPRESS_VERSION"));
-    println!("The repository's own source is CC0; binaries are GPLv3. gifsicle (GPLv2) runs as a separate helper process.");
+    println!("The project's own source is MIT; binaries are GPLv3. gifsicle (GPLv2) runs as a separate helper process.");
     let exe = std::env::current_exe().and_then(|p| p.canonicalize()).ok();
     let dir = exe.as_deref().and_then(Path::parent);
     // App bundle, tarball / Homebrew libexec, /usr/lib/imgcompress (deb/rpm), source tree.

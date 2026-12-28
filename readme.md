@@ -137,7 +137,7 @@ The original Python implementation (`compress.py`, run through [uv](https://gith
 
 ## License
 
-The source code in this repository is released under CC0-1.0 (see `LICENSE`). **Binary distributions (the `imgcompress` CLI and the ImageCompress macOS app) are licensed GPL-3.0-or-later; see `COPYING`.** They statically link libimagequant and jpegxl-rs, which are GPL-3.0-or-later. The bundled gifsicle (GPL-2.0-only) runs as a separate process and is not linked.
+The source code written for this project is released under the MIT license (see `LICENSE`); vendored third-party code keeps its own license. **Binary distributions (the `imgcompress` CLI and the ImageCompress macOS app) are licensed GPL-3.0-or-later; see `COPYING`.** They statically link libimagequant and jpegxl-rs, which are GPL-3.0-or-later. The bundled gifsicle (GPL-2.0-only) runs as a separate process and is not linked.
 
 Third-party notices are in `NOTICE.md`, `THIRD_PARTY_LICENSES.html` and the `Licenses` folder inside the app and in every CLI download. This software is based in part on the work of the Independent JPEG Group.
 

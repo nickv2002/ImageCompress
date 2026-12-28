@@ -15,8 +15,8 @@ The ImageCompress app and the `imgcompress` command are licensed under the
 They link GPL-licensed libraries (libimagequant and jpegxl-rs), so the whole program is GPL.
 The bundled gifsicle (GPL-2.0-only) runs as a separate program and is not linked.
 
-The source code in the [repository](https://github.com/nickv2002/ImageCompress) is also released under
-CC0-1.0, which is a public domain dedication.
+The source code written for this project, in the [repository](https://github.com/nickv2002/ImageCompress), is
+released under the permissive MIT license. Vendored third-party code keeps its own license.
 
 ## Get the source
 
