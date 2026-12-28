@@ -111,9 +111,9 @@ end tell
 ```
 
 - **Order**: setting `preset` drops other changes, so set it before `output format`, `quality`, `destination`, `suffix` and `originals`.
-- **Queue**: `add images` only queues (add `processing true` to start at once). An image already in the list is not queued again; use `clear queue` first to redo it.
+- **Queue**: `add images` only queues (add `processing true` to start at once). A waiting or running image is not queued again, nor is a folder already in the list. A done, skipped or failed image goes back to waiting but is not counted in the result.
 - **Other commands**: `stop processing`, `reset options`, `revert compression` (restores originals), and `process images waiting false`.
-- **Confirmations**: deleting originals, and trashing them if you turned on the confirmation, still asks in the app. Cancel makes the script fail with "user canceled".
+- **Confirmations**: the app still asks before deleting originals, before trashing them if you turned on that confirmation, and when some are on a volume with no Trash. Cancel makes `process images` fail with error -128; with `add images ... processing true` there is no error and the images stay waiting.
 
 ## Building from source
 

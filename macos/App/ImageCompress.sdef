@@ -13,7 +13,7 @@
             <parameter name="processing" code="iPrc" type="boolean" optional="yes" description="Start compressing right away, without waiting. Default false.">
                 <cocoa key="processing"/>
             </parameter>
-            <result type="integer" description="How many rows were added. Files already in the queue are not added again."/>
+            <result type="integer" description="How many rows were added. Waiting or running images are not added again; finished ones are queued again but not counted."/>
         </command>
 
         <command name="process images" code="ImCpProc" description="Compress the waiting images with the current settings. Wrap in a 'with timeout' block for large batches.">
@@ -66,7 +66,7 @@
             <property name="preset" code="iPre" type="text" description="Name of the preset in use, or empty for none. Setting it drops destination and other changes, so set it first."><cocoa key="scriptPreset"/></property>
             <property name="preset names" code="iPNs" access="r"><type type="text" list="yes"/><cocoa key="scriptPresetNames"/></property>
             <property name="output format" code="iFmt" type="text" description="keep, jxl, avif, heic, webp, jpeg or png."><cocoa key="scriptFormat"/></property>
-            <property name="quality" code="iQly" type="text" description="lossless, visually lossless or smaller."><cocoa key="scriptQuality"/></property>
+            <property name="quality" code="iQly" type="text" description="lossless, visually lossless or smaller. Reads custom when the settings match none of them."><cocoa key="scriptQuality"/></property>
             <property name="destination" code="iDst" type="text" description="in place, alongside, or the POSIX path of an existing folder."><cocoa key="scriptDestination"/></property>
             <property name="suffix" code="iSfx" type="text" description="Added to file names written alongside."><cocoa key="scriptSuffix"/></property>
             <property name="originals" code="iOrg" type="text" description="keep, trash or delete."><cocoa key="scriptOriginals"/></property>
