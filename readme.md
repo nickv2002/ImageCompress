@@ -92,6 +92,29 @@ Before this option, an in-place format change onto an existing file failed with 
 
 `imgcompress licenses` prints the bundled third-party license notices.
 
+## AppleScript
+
+The app is scriptable (open its dictionary with Script Editor > File > Open Dictionary). Scripts drive the same window you see.
+
+```applescript
+tell application "ImageCompress"
+    clear queue
+    set preset to "webp-smaller" -- id or name; "" for none
+    set destination to POSIX path of (choose folder) -- or "in place", "alongside"
+    add images (choose file with multiple selections allowed)
+    with timeout of 3600 seconds
+        set summary to process images
+    end timeout
+    get {processed, skipped, failed} of summary
+    get {status, output path} of every queued image
+end tell
+```
+
+- **Order**: setting `preset` drops other changes, so set it before `output format`, `quality`, `destination`, `suffix` and `originals`.
+- **Queue**: `add images` only queues (add `processing true` to start at once). An image already in the list is not queued again; use `clear queue` first to redo it.
+- **Other commands**: `stop processing`, `reset options`, `revert compression` (restores originals), and `process images waiting false`.
+- **Confirmations**: deleting originals, and trashing them if you turned on the confirmation, still asks in the app. Cancel makes the script fail with "user canceled".
+
 ## Building from source
 
 Prerequisites (macOS): `brew install rustup cmake nasm meson ninja xcodegen` then `rustup-init`. Linux builds run in Docker.
@@ -99,6 +122,7 @@ Prerequisites (macOS): `brew install rustup cmake nasm meson ninja xcodegen` the
 ```bash
 make cli            # cargo build --release
 make test           # cargo test + Swift tests
+make test-applescript  # end-to-end AppleScript tests (drives the app; GUI session)
 make build          # Debug build of the macOS app (xcodegen + xcodebuild)
 make licenses       # cargo-deny + third-party notices (needs cargo-deny and cargo-about)
 scripts/build_linux.sh <version>   # static musl tarballs via docker/linux-build.Dockerfile

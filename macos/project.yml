@@ -45,6 +45,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: "15.0"
         LSApplicationCategoryType: public.app-category.graphics-design
+        NSAppleScriptEnabled: true
+        OSAScriptingDefinition: ImageCompress.sdef
         # Sparkle. The EdDSA key is the one `sign_update` uses from the login keychain (shared with Transmission Remote).
         SUFeedURL: https://nickv2002.github.io/ImageCompress/appcast.xml
         SUPublicEDKey: "+ONkpmgvNWrF3vZIpoBPehwCK9SH4FgKELrAkXpvUgQ="

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="ImageCompress Terminology" xmlns:xi="http://www.w3.org/2003/XInclude">
+    <xi:include href="file:///System/Library/ScriptingDefinitions/CocoaStandard.sdef" xpointer="xpointer(/dictionary/suite)"/>
+
+    <suite name="ImageCompress Suite" code="ImCp" description="Queue images, choose how to compress them, and run.">
+        <command name="add images" code="ImCpAddI" description="Add images or folders to the queue. Nothing is compressed until you use process images, unless processing is true.">
+            <cocoa class="ImageCompressAddCommand"/>
+            <direct-parameter description="Files or folders (files, aliases or POSIX paths).">
+                <type type="file" list="yes"/>
+                <type type="text" list="yes"/>
+            </direct-parameter>
+            <parameter name="processing" code="iPrc" type="boolean" optional="yes" description="Start compressing right away, without waiting. Default false.">
+                <cocoa key="processing"/>
+            </parameter>
+            <result type="integer" description="How many rows were added. Files already in the queue are not added again."/>
+        </command>
+
+        <command name="process images" code="ImCpProc" description="Compress the waiting images with the current settings. Wrap in a 'with timeout' block for large batches.">
+            <cocoa class="ImageCompressProcessCommand"/>
+            <parameter name="waiting" code="iWai" type="boolean" optional="yes" description="Return only when the run has finished. Default true.">
+                <cocoa key="waiting"/>
+            </parameter>
+            <result type="run result" description="Counts and sizes for this run (all zero when not waiting)."/>
+        </command>
+
+        <command name="stop processing" code="ImCpStop" description="Stop the run in progress.">
+            <cocoa class="ImageCompressStopCommand"/>
+        </command>
+
+        <command name="clear queue" code="ImCpClrQ" description="Remove every image from the queue.">
+            <cocoa class="ImageCompressClearCommand"/>
+        </command>
+
+        <command name="reset options" code="ImCpRsto" description="Drop changes to destination, suffix, originals and so on, back to the preset or toolbar choice.">
+            <cocoa class="ImageCompressResetCommand"/>
+        </command>
+
+        <command name="revert compression" code="ImCpRvrt" description="Restore the originals of the compressed images in the queue.">
+            <cocoa class="ImageCompressRevertCommand"/>
+            <result type="integer" description="How many images were restored."/>
+        </command>
+
+        <record-type name="run result" code="iRes">
+            <property name="processed" code="iRpr" type="integer"><cocoa key="processed"/></property>
+            <property name="skipped" code="iRsk" type="integer"><cocoa key="skipped"/></property>
+            <property name="failed" code="iRfl" type="integer"><cocoa key="failed"/></property>
+            <property name="original size" code="iInB" type="integer" description="Bytes."><cocoa key="originalSize"/></property>
+            <property name="new size" code="iOuB" type="integer" description="Bytes."><cocoa key="newSize"/></property>
+        </record-type>
+
+        <class name="queued image" code="QImg" plural="queued images" description="A row in the window's list.">
+            <cocoa class="ScriptImage"/>
+            <property name="id" code="ID  " type="text" access="r"><cocoa key="uniqueID"/></property>
+            <property name="name" code="pnam" type="text" access="r"><cocoa key="name"/></property>
+            <property name="file path" code="iPth" type="text" access="r"><cocoa key="filePath"/></property>
+            <property name="status" code="iSta" type="text" access="r" description="waiting, running, done, skipped or failed."><cocoa key="status"/></property>
+            <property name="status message" code="iMsg" type="text" access="r" description="Why it was skipped or failed."><cocoa key="statusMessage"/></property>
+            <property name="original size" code="iInB" type="integer" access="r" description="Bytes; 0 until compressed."><cocoa key="originalSize"/></property>
+            <property name="new size" code="iOuB" type="integer" access="r" description="Bytes; 0 until compressed."><cocoa key="newSize"/></property>
+            <property name="output path" code="iOut" type="text" access="r"><cocoa key="outputPath"/></property>
+        </class>
+
+        <class-extension extends="application">
+            <element type="queued image" access="r"><cocoa key="scriptImages"/></element>
+            <property name="preset" code="iPre" type="text" description="Name of the preset in use, or empty for none. Setting it drops destination and other changes, so set it first."><cocoa key="scriptPreset"/></property>
+            <property name="preset names" code="iPNs" access="r"><type type="text" list="yes"/><cocoa key="scriptPresetNames"/></property>
+            <property name="output format" code="iFmt" type="text" description="keep, jxl, avif, heic, webp, jpeg or png."><cocoa key="scriptFormat"/></property>
+            <property name="quality" code="iQly" type="text" description="lossless, visually lossless or smaller."><cocoa key="scriptQuality"/></property>
+            <property name="destination" code="iDst" type="text" description="in place, alongside, or the POSIX path of an existing folder."><cocoa key="scriptDestination"/></property>
+            <property name="suffix" code="iSfx" type="text" description="Added to file names written alongside."><cocoa key="scriptSuffix"/></property>
+            <property name="originals" code="iOrg" type="text" description="keep, trash or delete."><cocoa key="scriptOriginals"/></property>
+            <property name="busy" code="iBsy" type="boolean" access="r" description="Whether a run is in progress."><cocoa key="scriptBusy"/></property>
+            <property name="last error" code="iErr" type="text" access="r"><cocoa key="scriptLastError"/></property>
+        </class-extension>
+    </suite>
+</dictionary>

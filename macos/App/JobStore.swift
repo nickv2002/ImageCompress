@@ -342,7 +342,8 @@ final class JobStore {
     func canUndo(_ ids: [UUID]) -> Bool { items.contains { ids.contains($0.id) && $0.undoID != nil && !$0.restored } }
 
     /// Puts several files back, one after another; rows already restored are skipped.
-    func undo(_ ids: [UUID]) {
+    @discardableResult
+    func undo(_ ids: [UUID]) -> Task<Void, Never> {
         Task {
             var failures: [String] = []
             for id in ids {
@@ -374,6 +375,9 @@ final class JobStore {
         let one = ids.count == 1 ? items.first { $0.id == ids[0] }?.name : nil
         um.setActionName(one.map { "Compress “\($0)”" } ?? "Compress \(ids.count) Images")
     }
+
+    /// Files still waiting when the current run ends get a run of their own.
+    func processWhenFinished() { if isRunning { runAgain = hasQueued } }
 
     func stop() { stopRequested = true; runner?.stop() }
 

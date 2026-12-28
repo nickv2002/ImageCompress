@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		059F43CDFFA0C2C99CC4C2D3 /* PresetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C38240CE546CFF5BE73E256 /* PresetStore.swift */; };
+		0F561D3327878C69EAE548F3 /* Scripting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419F451B3E92D6AA2B03C429 /* Scripting.swift */; };
 		13F6D5B0814144A64407B5DE /* FileDropTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ADC170E0FA130B45A23EF2 /* FileDropTarget.swift */; };
 		1540DB5C219C84C4ADA2A414 /* OptionCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B2B52CDC4A7474A534F46E /* OptionCatalog.swift */; };
 		17E89EFAE140DA53EA498389 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796EAE1577123B8B9D80590B /* AppGroup.swift */; };
@@ -23,6 +24,7 @@
 		41D55216EC8AE1624B7D5E87 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFA39EF5515E9C44DAEA4F9 /* JSONValue.swift */; };
 		47ACB15CF6A1E5AAF5D430DE /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFA39EF5515E9C44DAEA4F9 /* JSONValue.swift */; };
 		488AAFE56444B7FE3C6B5420 /* SchemaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97A9386EBE40B41305E925F /* SchemaStore.swift */; };
+		5036234B024522BA66506B98 /* ImageCompress.sdef in Resources */ = {isa = PBXBuildFile; fileRef = D13DE7151F24ADFAB7F5D715 /* ImageCompress.sdef */; };
 		5537290D896B8926F4E08163 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945FD6157BD8BF9048CAED4F /* Presets.swift */; };
 		57B81587284F5F88AF317663 /* JobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C05DAF501E78064FAFA4B9E /* JobStore.swift */; };
 		58C39E45C7C983E6FEFDD9C7 /* ScreenshotDrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03E2048FF3F887F037D9707 /* ScreenshotDrop.swift */; };
@@ -101,6 +103,7 @@
 		26B0025EDE2F70045D36D14D /* UndoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoStore.swift; sourceTree = "<group>"; };
 		37FD4CF5F1BC16426E4F8458 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		3C05DAF501E78064FAFA4B9E /* JobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobStore.swift; sourceTree = "<group>"; };
+		419F451B3E92D6AA2B03C429 /* Scripting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scripting.swift; sourceTree = "<group>"; };
 		44CD64AAD4A71F40B9ABA97C /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		4C04B452BA57D062B9F90635 /* FinderMenu.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinderMenu.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5B88F4C2B116134CF0B0F743 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
@@ -125,6 +128,7 @@
 		C03E2048FF3F887F037D9707 /* ScreenshotDrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotDrop.swift; sourceTree = "<group>"; };
 		CAF0FCC8A3F48233E2AA7F2D /* ImageCompress.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ImageCompress.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CAF30A314618C033E46E2FB7 /* ImageCompressTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ImageCompressTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D13DE7151F24ADFAB7F5D715 /* ImageCompress.sdef */ = {isa = PBXFileReference; path = ImageCompress.sdef; sourceTree = "<group>"; };
 		D56C6D446720EE156B441ABB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D644D34C648EC314D500DA04 /* Services.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services.swift; sourceTree = "<group>"; };
 		D655FC4BE2C4FFDE07DD1208 /* OptionsForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionsForm.swift; sourceTree = "<group>"; };
@@ -177,6 +181,7 @@
 				44CD64AAD4A71F40B9ABA97C /* Feedback.swift */,
 				EE3FE13F3F7DC2E9443393E4 /* FinderExtension.swift */,
 				03287BC0BDD769337DB539C9 /* ImageCompress.entitlements */,
+				D13DE7151F24ADFAB7F5D715 /* ImageCompress.sdef */,
 				78169E895FE9E7F636248D97 /* ImageCompressApp.swift */,
 				D56C6D446720EE156B441ABB /* Info.plist */,
 				3C05DAF501E78064FAFA4B9E /* JobStore.swift */,
@@ -185,6 +190,7 @@
 				1C38240CE546CFF5BE73E256 /* PresetStore.swift */,
 				B97A9386EBE40B41305E925F /* SchemaStore.swift */,
 				C03E2048FF3F887F037D9707 /* ScreenshotDrop.swift */,
+				419F451B3E92D6AA2B03C429 /* Scripting.swift */,
 				D644D34C648EC314D500DA04 /* Services.swift */,
 				26B0025EDE2F70045D36D14D /* UndoStore.swift */,
 				1339839E9370E18BC792EAF4 /* Updater.swift */,
@@ -365,6 +371,7 @@
 			files = (
 				7C07897BE9FD4C9FF920F7F0 /* AppIcon.icon in Resources */,
 				5A91D2F3446E4A1CF0F2356F /* Assets.xcassets in Resources */,
+				5036234B024522BA66506B98 /* ImageCompress.sdef in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -433,6 +440,7 @@
 				82FED42F405BE7F19EC6AEDD /* Preview.swift in Sources */,
 				A1EA12CD16716CBEBEBF0C73 /* SchemaStore.swift in Sources */,
 				939C1588161ADBBBB3FE3CA1 /* ScreenshotDrop.swift in Sources */,
+				0F561D3327878C69EAE548F3 /* Scripting.swift in Sources */,
 				D5DE3285ECEDB01C1DAD0E4D /* Services.swift in Sources */,
 				D93334FC44BDB4EEE4D3E54F /* SettingsView.swift in Sources */,
 				1EC79C3E97A3418796E2EF75 /* SimpleMode.swift in Sources */,

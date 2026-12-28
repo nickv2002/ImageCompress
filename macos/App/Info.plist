@@ -62,6 +62,8 @@
 	<string>public.app-category.graphics-design</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
+	<key>NSAppleScriptEnabled</key>
+	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>ImageCompress reads and compresses images in folders you choose.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
@@ -121,6 +123,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>OSAScriptingDefinition</key>
+	<string>ImageCompress.sdef</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
