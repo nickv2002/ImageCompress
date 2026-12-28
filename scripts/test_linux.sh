@@ -12,10 +12,11 @@ docker info >/dev/null 2>&1 || { echo "error: docker is not running" >&2; exit 1
 
 docker build -q -f docker/linux-build.Dockerfile --target toolchain -t imgcompress-linux-toolchain . >/dev/null
 # Static test binaries are large: without debug info and with few parallel links, ld is not OOM-killed.
-docker run --rm -i \
+# The container is root: without DAC_OVERRIDE file permissions apply again, as the "unwritable folder" tests expect.
+docker run --rm -i --cap-drop DAC_OVERRIDE \
   -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}" -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_PROFILE_TEST_DEBUG=0 \
   -v "$repo_root":/src -w /src \
   -v imgcompress-cargo-registry:/usr/local/cargo/registry \
   -v imgcompress-test-target:/target -e CARGO_TARGET_DIR=/target \
   imgcompress-linux-toolchain \
-  sh -c 'apk add -q --no-cache gifsicle && exec cargo test --locked --target "$(rustc -vV | sed -n "s/^host: //p")" "$@"' sh "$@"
+  sh -c 'apk add -q --no-cache gifsicle && exec cargo test --locked --no-fail-fast --target "$(rustc -vV | sed -n "s/^host: //p")" "$@"' sh "$@"

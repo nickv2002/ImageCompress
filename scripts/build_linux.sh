@@ -13,7 +13,9 @@
 #   --native       only the host architecture (no QEMU emulation; much faster)
 #   --no-notices   skip the licenses bundle (needs cargo-deny/cargo-about, which
 #                  Linux build hosts usually lack); the tarball then has no licenses/
-# Env: ARCHES="amd64 arm64" overrides the architecture list; CARGO_BUILD_JOBS the rustc parallelism.
+# Env: LINUX_AMD64_HOST=ssh://user@host builds x86_64 on that machine's Docker instead of emulating it here
+#        (may be set in the gitignored scripts/release.local.env); unreachable falls back to emulation.
+#      ARCHES="amd64 arm64" overrides the architecture list; CARGO_BUILD_JOBS the rustc parallelism.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -32,6 +34,9 @@ for arg in "$@"; do
   esac
 done
 [[ -n "$version" ]] || { echo "usage: build_linux.sh [--native] [--no-notices] <version>" >&2; exit 2; }
+
+# shellcheck disable=SC1091
+[[ -f scripts/release.local.env ]] && . scripts/release.local.env
 
 docker info >/dev/null 2>&1 || { echo "error: docker is not running" >&2; exit 1; }
 # About one rustc job per 2 GB of the Docker VM (fat LTO is memory hungry), at least 1. Env CARGO_BUILD_JOBS wins.
@@ -73,12 +78,24 @@ for arch in $arches; do
   esac
   out="build/linux/${out_arch}"
   rm -rf "$out"
+  docker_cmd=(docker)
+  jobs=$cargo_jobs
+  if [[ "$arch" == amd64 && "$host_docker_arch" != amd64 && -n "${LINUX_AMD64_HOST:-}" ]]; then
+    if remote_bytes=$(docker -H "$LINUX_AMD64_HOST" info --format '{{.MemTotal}}' 2>/dev/null) && (( remote_bytes > 0 )); then
+      docker_cmd=(docker -H "$LINUX_AMD64_HOST")
+      jobs=${CARGO_BUILD_JOBS:-$(( remote_bytes / 2147483648 ))}
+      (( jobs >= 1 )) || jobs=1
+      echo "==> linux/amd64 builds natively on ${LINUX_AMD64_HOST} (${jobs} cargo jobs)"
+    else
+      echo "    warning: ${LINUX_AMD64_HOST} is unreachable; emulating amd64 here"
+    fi
+  fi
   echo "==> building linux/${arch} (static musl) -> ${out}"
-  docker buildx build \
+  "${docker_cmd[@]}" buildx build \
     --platform "linux/${arch}" \
     -f docker/linux-build.Dockerfile \
     --target artifacts \
-    --build-arg CARGO_BUILD_JOBS="$cargo_jobs" \
+    --build-arg CARGO_BUILD_JOBS="$jobs" \
     --build-arg GIFSICLE_VERSION="$GIFSICLE_VERSION" \
     --build-arg GIFSICLE_URL="$GIFSICLE_URL" \
     --build-arg GIFSICLE_SHA256="$GIFSICLE_SHA256" \
