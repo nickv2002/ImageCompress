@@ -1,6 +1,6 @@
 # ImageCompress notices
 
-ImageCompress binaries (the `imgcompress` command-line tool and the ImageCompress macOS app) are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The full text is in `COPYING`. The repository's own source code is additionally dedicated to the public domain under CC0-1.0 (`LICENSE`); the combined binaries are GPL-3.0-or-later because they statically link GPL-licensed libraries (libimagequant and jpegxl-rs).
+ImageCompress binaries (the `imgcompress` command-line tool and the ImageCompress macOS app) are licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). The full text is in `COPYING`. The source code written for this project is released under the MIT license (`LICENSE`); the combined binaries are GPL-3.0-or-later because they statically link GPL-licensed libraries (libimagequant and jpegxl-rs).
 
 The complete Corresponding Source of every release is attached to that GitHub release as `imgcompress-<version>-sources.tar.gz`. It includes the vendored Rust crates (`cargo vendor`), the vendored jpegli source and the build scripts. Run `imgcompress licenses` to print these notices from the CLI.
 

@@ -8,7 +8,7 @@ permalink: /getting-started/
 
 <p class="applies">Applies to {% include pills.html on="both" %}</p>
 
-<p class="lead">Install ImageCompress, drop some images on the window and press Compress.</p>
+<p class="lead">Install ImageCompress, pick a format and quality, and drop some images on the window.</p>
 
 ## Install on macOS
 {: .mac}
@@ -35,9 +35,9 @@ The app updates itself. See [Updates](#updates).
 {% include shot.html src="drop-zone" w=1040 h=560 alt="The empty ImageCompress window, asking you to drop images or folders" caption="The window before you add anything. Drop files or folders on it, or press ⌘O." %}
 
 1. Open ImageCompress.
-2. Drag images or folders onto the window. You can also use File → Add Files… (⌘O).
-3. In the toolbar, choose a **Format** and a **Quality**. The [formats page]({{ site.baseurl }}/formats/) explains the choices.
-4. Click **Compress**, or press ⌘↩.
+2. In the toolbar, choose a **Format** and a **Quality**. The [formats page]({{ site.baseurl }}/formats/) explains the choices.
+3. Drag images or folders onto the window. You can also use File → Add Files… (⌘O).
+4. Compression starts right away. If you have turned that off in Settings, click **Compress** or press ⌘↩.
 
 By default the app replaces each file with the smaller version and moves the original to the Trash (choose what
 happens to originals for every preset in Settings → Defaults). It also keeps a copy of every original so you can
